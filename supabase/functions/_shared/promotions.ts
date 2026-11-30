@@ -8,13 +8,14 @@ const PROMOTION_MAX_PRICE_SOLES = 99999.99;
 export type PromotionState = "ready" | "retry" | "won" | "exhausted";
 
 export interface PromotionRules {
-  minimumScore: number | null;
+  minimumScore: number;
   maxAttempts: number;
 }
 
 export interface PromotionInput {
+  name: string;
   question_count: number;
-  minimum_score: number | null;
+  minimum_score: number;
   price_soles: number;
   max_attempts: number;
   claim_code: string | null;
@@ -49,9 +50,8 @@ export function parsePromotionInput(
     1,
     PROMOTION_MAX_QUESTIONS,
   );
-  const minimumScore = body.minimum_score === null ||
-      body.minimum_score === undefined
-    ? null
+  const minimumScore = body.minimum_score === undefined
+    ? 0
     : integerInRange(body.minimum_score, "minimum_score", 0, questionCount);
   if (
     typeof body.price_soles !== "number" ||
@@ -69,6 +69,7 @@ export function parsePromotionInput(
     ? null
     : requiredString(body.claim_code, "claim_code", 40);
   return {
+    name: requiredString(body.name, "name", 80),
     question_count: questionCount,
     minimum_score: minimumScore,
     price_soles: Math.round(body.price_soles * 100) / 100,
@@ -83,15 +84,15 @@ export function parsePromotionInput(
 }
 
 export function passesMinimum(
-  minimumScore: number | null,
+  minimumScore: number,
   correctCount: number,
 ): boolean {
-  return minimumScore === null || correctCount >= minimumScore;
+  return correctCount >= minimumScore;
 }
 
 /**
  * Pantalla que corresponde a quien ya terminó `correctCounts.length` intentos:
- * gana si alguno alcanzó la nota mínima (sin mínimo, terminar basta); si no,
+ * gana si alguno alcanzó las preguntas mínimas (con 0, terminar basta); si no,
  * puede reintentar mientras queden intentos y, agotados, se le anima.
  */
 export function promotionState(

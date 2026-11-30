@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ getPromotionStatus: vi.fn(), startPromotionAtt
 vi.mock("../../features/promotions/api", () => mocks);
 vi.mock("../../features/sessions/PracticeMascot", () => ({ PracticeMascot: () => null }));
 
-const status = { state: "ready", question_count: 2, minimum_score: null, attempts_left: 1, correct_count: null, price_soles: null, claim_code: null };
+const status = { state: "ready", question_count: 2, minimum_score: 0, attempts_left: 1, correct_count: null, price_soles: null, claim_code: null };
 const question = (id: string) => ({ id, statement: `Pregunta ${id}`, option_a: "a", option_b: "b", option_c: "c", option_d: "d", correct_option: "A", explanation: null });
 
 function renderPage() {

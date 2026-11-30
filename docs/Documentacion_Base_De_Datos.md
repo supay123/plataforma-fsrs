@@ -1367,7 +1367,7 @@ RLS activa y sin políticas; `anon` y `authenticated` sin permisos: solo `servic
 
 ### public.promotions
 
-Un link de prueba pública sobre un tema de la institución demo. `topic_id` (→ `topics`, cascada), `question_count` (1–100, las preguntas que se sortean en cada intento), `minimum_score` (nula = gana quien termine; si no, entre 0 y `question_count`), `price_soles` (informativo), `max_attempts` (1–20, por defecto 1), `claim_code` (opcional, va en el mensaje de WhatsApp) y `created_by`. El id es el que va en el link `/promocion/<id>`.
+Un link de prueba pública sobre un tema de la institución demo. `name` (nombre para reconocerla en la lista del admin), `topic_id` (→ `topics`, cascada), `question_count` (1–100, las preguntas que se sortean en cada intento), `minimum_score` (preguntas mínimas para ganar, de 0 a `question_count`, por defecto 0 = gana quien termine), `price_soles` (informativo), `max_attempts` (1–20, por defecto 1), `claim_code` (opcional, va en el mensaje de WhatsApp) y `created_by`. El id es el que va en el link `/promocion/<id>`.
 
 ### public.promotion_attempts
 

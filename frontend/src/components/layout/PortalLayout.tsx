@@ -24,8 +24,6 @@ const links: Record<AppRole, NavItem[]> = {
 const settingsPath: Record<AppRole, string> = { admin: "/admin/configuracion", teacher: "/profesor/configuracion", student: "/estudiante/configuracion" };
 const rankingPath: Record<AppRole, string> = { admin: "", teacher: "/profesor/ranking", student: "/estudiante/ranking" };
 const STORAGE_KEY = "portal-menu-collapsed";
-// Cuántos iconos caben en la barra inferior; con más secciones, las últimas pasan al panel «Más».
-const MOBILE_BAR_LIMIT = 5;
 
 // El navegador puede bloquear el almacenamiento: el menú funciona igual sin recordar el estado.
 function readCollapsed() {
@@ -72,7 +70,7 @@ export function PortalLayout({ role }: { role: AppRole }) {
   // si el usuario lo expande, vuelve a reducirse en la próxima práctica.
   const [focus, setFocusState] = useState(false);
   const [focusExpanded, setFocusExpanded] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [leaveWarning, setLeaveWarning] = useState<LeaveWarning | null>(null);
   const portalMode = useMemo<PortalModeApi>(() => ({
     setFocus: (value) => { setFocusState(value); setFocusExpanded(false); },
@@ -136,51 +134,44 @@ export function PortalLayout({ role }: { role: AppRole }) {
     </div>
   </aside>;
 
+  // En el admin (muchas secciones) el menú móvil es una hamburguesa en la cabecera, en lugar del logo y la barra inferior.
+  const hasMobileMenu = role === "admin";
+  const closeMenuAnd = (to: string) => (event: { preventDefault: () => void }) => { setMenuOpen(false); go(to)(event); };
+
   // Durante una práctica no hay cabecera en celular: la pregunta trae su propia X para salir.
   const mobileHeader = <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b-2 border-line bg-blocks px-4 text-on-blocks md:hidden">
-    <Logo onLight={mode === "light"} className="h-6" />
+    {hasMobileMenu
+      ? <button type="button" aria-label="Menú" aria-expanded={menuOpen} className="rounded-xl p-2 text-fg-muted hover:bg-line hover:text-fg" onClick={() => setMenuOpen(!menuOpen)}><Menu size={24} /></button>
+      : <Logo onLight={mode === "light"} className="h-6" />}
     <div className="flex items-center gap-1"><ThemeToggle /><button type="button" aria-label="Cerrar sesión" className="rounded-xl p-2 text-fg-muted hover:bg-line hover:text-fg" onClick={() => leave(() => logout())}><LogOut size={20} /></button></div>
-  </header>;
-
-  // Barra inferior: solo iconos; el activo lleva una línea debajo. Se oculta durante una práctica.
-  // Si hay más secciones de las que caben, el último lugar es «Más» y abre un panel con el resto.
-  const hasOverflow = sections.length > MOBILE_BAR_LIMIT;
-  const barSections = hasOverflow ? sections.slice(0, MOBILE_BAR_LIMIT - 1) : sections;
-  const overflowSections = hasOverflow ? sections.slice(MOBILE_BAR_LIMIT - 1) : [];
-  const overflowActive = overflowSections.some((item) => isActive(item, pathname === item.to || pathname.startsWith(`${item.to}/`)));
-  const barItemClass = (active: boolean) => clsx("relative grid h-16 place-items-center transition", active ? "text-fg" : "text-fg-faint hover:text-fg-muted");
-  const activeLine = <span aria-hidden className="absolute bottom-1.5 h-[3px] w-10 rounded-full bg-current" />;
-  const bottomBar = !focus && <>
-    {moreOpen && <>
-      <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-30 cursor-default bg-black/40 md:hidden" onClick={() => setMoreOpen(false)} />
-      <nav aria-label="Más secciones" className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 grid gap-1 rounded-2xl border-2 border-line bg-blocks p-2 text-on-blocks shadow-xl md:hidden">
-        {overflowSections.map((item) => <NavLink key={item.to} to={item.to} onClick={(event) => { setMoreOpen(false); go(item.to)(event); }}
+    {hasMobileMenu && menuOpen && <>
+      <button type="button" aria-label="Cerrar menú" className="fixed inset-0 top-14 -z-10 cursor-default bg-black/40" onClick={() => setMenuOpen(false)} />
+      <nav aria-label="Principal (móvil)" className="absolute inset-x-0 top-full grid gap-1 border-b-2 border-line bg-blocks p-3 shadow-xl">
+        {sections.map((item) => <NavLink key={item.to} to={item.to} onClick={closeMenuAnd(item.to)}
           className={({ isActive: active }) => clsx("flex items-center gap-3 rounded-xl px-4 py-3 font-medium transition", isActive(item, active) ? "bg-primary-soft text-primary-text" : "text-fg-muted hover:bg-line hover:text-fg")}>
           <item.icon size={20} />{item.label}
         </NavLink>)}
       </nav>
     </>}
-    <nav aria-label="Principal (móvil)" className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t-2 border-line bg-blocks pb-[env(safe-area-inset-bottom)] text-on-blocks md:hidden">
-      {barSections.map((item) => <NavLink key={item.to} to={item.to} aria-label={item.label} onClick={(event) => { setMoreOpen(false); go(item.to)(event); }}
-        className={({ isActive: active }) => barItemClass(isActive(item, active))}>
-        {({ isActive: active }) => <>
-          <item.icon size={24} strokeWidth={isActive(item, active) ? 2.2 : 1.8} />
-          {isActive(item, active) && activeLine}
-        </>}
-      </NavLink>)}
-      {hasOverflow && <button type="button" aria-label="Más secciones" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)} className={barItemClass(moreOpen || overflowActive)}>
-        <Menu size={24} strokeWidth={moreOpen || overflowActive ? 2.2 : 1.8} />
-        {overflowActive && activeLine}
-      </button>}
-    </nav>
-  </>;
+  </header>;
+
+  // Barra inferior: solo iconos; el activo lleva una línea debajo. Se oculta durante una práctica y en el admin.
+  const bottomBar = !focus && !hasMobileMenu && <nav aria-label="Principal (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t-2 border-line bg-blocks pb-[env(safe-area-inset-bottom)] text-on-blocks md:hidden">
+    {sections.map((item) => <NavLink key={item.to} to={item.to} aria-label={item.label} onClick={go(item.to)}
+      className={({ isActive: active }) => clsx("relative grid h-16 place-items-center transition", isActive(item, active) ? "text-fg" : "text-fg-faint hover:text-fg-muted")}>
+      {({ isActive: active }) => <>
+        <item.icon size={24} strokeWidth={isActive(item, active) ? 2.2 : 1.8} />
+        {isActive(item, active) && <span aria-hidden className="absolute bottom-1.5 h-[3px] w-10 rounded-full bg-current" />}
+      </>}
+    </NavLink>)}
+  </nav>;
 
   return <PortalModeContext.Provider value={portalMode}>
     <div className={clsx("portal min-h-dvh overflow-x-clip bg-base text-on-base md:grid md:transition-[grid-template-columns] md:duration-200", mode === "dark" && "dark")} style={{ gridTemplateColumns: "var(--menu-w) minmax(0, 1fr)", "--menu-w": compactDesktop ? "4.5rem" : "16rem" } as CSSProperties}>
       {sidebar}
       <div className="min-w-0">
         {!focus && mobileHeader}
-        <main className={clsx("p-4 md:p-8", focus ? "pb-20" : "pb-20 md:pb-16")}>
+        <main className={clsx("p-4 md:p-8", focus ? "pb-20" : clsx("md:pb-16", hasMobileMenu ? "pb-8" : "pb-20"))}>
           <div className="@container mx-auto max-w-7xl">{role === "student" && profile && <PlanExpiryBanner profile={profile} />}<Outlet /></div>
         </main>
       </div>

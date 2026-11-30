@@ -7,6 +7,7 @@ import {
 } from "../promotions.ts";
 
 const validBody = {
+  name: " Promo Álgebra ",
   question_count: 10,
   minimum_score: 7,
   price_soles: 12.9,
@@ -16,6 +17,7 @@ const validBody = {
 
 Deno.test("parses a valid promotion and trims the claim code", () => {
   assert.deepEqual(parsePromotionInput(validBody), {
+    name: "Promo Álgebra",
     question_count: 10,
     minimum_score: 7,
     price_soles: 12.9,
@@ -24,12 +26,13 @@ Deno.test("parses a valid promotion and trims the claim code", () => {
   });
 });
 
-Deno.test("defaults to one attempt, no minimum and no code", () => {
+Deno.test("defaults to one attempt, a minimum of 0 and no code", () => {
   assert.deepEqual(
-    parsePromotionInput({ question_count: 5, price_soles: 10 }),
+    parsePromotionInput({ name: "Promo", question_count: 5, price_soles: 10 }),
     {
+      name: "Promo",
       question_count: 5,
-      minimum_score: null,
+      minimum_score: 0,
       price_soles: 10,
       max_attempts: 1,
       claim_code: null,
@@ -52,8 +55,8 @@ Deno.test("rejects a minimum score above the question count", () => {
   );
 });
 
-Deno.test("state: without a minimum, finishing once wins", () => {
-  const rules = { minimumScore: null, maxAttempts: 1 };
+Deno.test("state: with a minimum of 0, finishing once wins", () => {
+  const rules = { minimumScore: 0, maxAttempts: 1 };
   assert.equal(promotionState(rules, []), "ready");
   assert.equal(promotionState(rules, [0]), "won");
 });

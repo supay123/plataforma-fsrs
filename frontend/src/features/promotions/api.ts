@@ -7,9 +7,10 @@ export interface PromotionCatalogGroup extends Omit<FreeModeCatalogGroup, "cours
 
 export interface Promotion {
   id: string;
+  name: string;
   topic_id: string;
   question_count: number;
-  minimum_score: number | null;
+  minimum_score: number;
   price_soles: number;
   max_attempts: number;
   claim_code: string | null;
@@ -23,9 +24,10 @@ export interface Promotion {
 }
 
 export interface PromotionInput {
+  name: string;
   topic_id: string;
   question_count: number;
-  minimum_score: number | null;
+  minimum_score: number;
   price_soles: number;
   max_attempts: number;
   claim_code: string | null;
@@ -37,7 +39,7 @@ export type PromotionState = "ready" | "retry" | "won" | "exhausted";
 export interface PromotionStatus {
   state: PromotionState;
   question_count: number;
-  minimum_score: number | null;
+  minimum_score: number;
   attempts_left: number;
   correct_count: number | null;
   price_soles: number | null;

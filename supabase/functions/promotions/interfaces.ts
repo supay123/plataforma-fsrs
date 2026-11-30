@@ -1,4 +1,5 @@
 export interface PromotionBody {
+  name?: unknown;
   topic_id?: unknown;
   question_count?: unknown;
   minimum_score?: unknown;
@@ -22,7 +23,7 @@ export interface FinishAttemptBody extends StartAttemptBody {
 export interface PromotionStatus {
   state: "ready" | "retry" | "won" | "exhausted";
   question_count: number;
-  minimum_score: number | null;
+  minimum_score: number;
   attempts_left: number;
   correct_count: number | null;
   price_soles: number | null;
