@@ -2,7 +2,6 @@
   "version": "5",
   "specifiers": {
     "jsr:@supabase/functions-js@2.110.8": "2.110.8",
-    "npm:@e965/xlsx@0.20.3": "0.20.3",
     "npm:@supabase/server@1.4.1": "1.4.1_@supabase+supabase-js@2.110.8",
     "npm:@supabase/supabase-js@2.110.8": "2.110.8",
     "npm:openai@^4.52.5": "4.104.0"
@@ -16,10 +15,6 @@
     }
   },
   "npm": {
-    "@e965/xlsx@0.20.3": {
-      "integrity": "sha512-703RN/3OdsRD5mtse2HBX7Um7xwaP9tlswEG6svOtjqokXoX7rJdQj7DyabD2I+xk22RgaIIU+R6BHgkpZGB/w==",
-      "bin": true
-    },
     "@supabase/auth-js@2.110.8": {
       "integrity": "sha512-TQ5neTUDX2C2WmyYa03yGhLMkhdE/SkHXtK8/qxO/APUy3rsymsJCBP48p4jcN6iO2G0ow6RRexQd2mX+dSyJg==",
       "dependencies": [
@@ -287,7 +282,6 @@
   "workspace": {
     "dependencies": [
       "jsr:@supabase/functions-js@2.110.8",
-      "npm:@e965/xlsx@0.20.3",
       "npm:@supabase/server@1.4.1",
       "npm:@supabase/supabase-js@2.110.8"
     ]

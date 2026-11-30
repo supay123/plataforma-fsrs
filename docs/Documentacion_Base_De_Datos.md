@@ -1361,6 +1361,22 @@ RLS activa y sin políticas; `anon` y `authenticated` sin permisos: solo `servic
 - `public.edge_check_lead_rate_limit(p_ip_hash, p_email_hash)`: con bloqueo consultivo comprueba los límites y registra el intento en `lead_rate_limits`; falla con `lead_ip_limit` (5 por IP cada hora) o `lead_email_limit` (3 por correo cada día).
 - `public.edge_leads_sheet_id()`: lee de Vault el secreto `leads_sheet_id` (ID del Google Sheet); `null` si no existe (el registro responde entonces `503 leads_unavailable`). Se crea con `select vault.create_secret('<ID>', 'leads_sheet_id');`.
 
+## Promociones
+
+RLS activa y sin políticas; `anon` y `authenticated` sin permisos: solo `service_role` (Edge Function `promotions`). Borrar una promoción borra en cascada todos sus intentos.
+
+### public.promotions
+
+Un link de prueba pública sobre un tema de la institución demo. `name` (nombre para reconocerla en la lista del admin), `topic_id` (→ `topics`, cascada), `question_count` (1–100, las preguntas que se sortean en cada intento), `minimum_score` (preguntas mínimas para ganar, de 0 a `question_count`, por defecto 0 = gana quien termine), `price_soles` (informativo), `max_attempts` (1–20, por defecto 1), `claim_code` (opcional, va en el mensaje de WhatsApp) y `created_by`. El id es el que va en el link `/promocion/<id>`.
+
+### public.promotion_attempts
+
+Intento terminado (se guarda al enviar la última pregunta): `promotion_id` (cascada), `device_token` (uuid anónimo del navegador, no la IP), `attempt_number` y `correct_count`. `unique (promotion_id, device_token, attempt_number)` evita que dos envíos simultáneos superen el máximo de intentos.
+
+### Funciones relacionadas
+
+- `public.edge_promotion_participants()`: dispositivos distintos con al menos un intento, por promoción (solo `service_role`).
+
 ## public.v_student_topic_due_reviews
 
 - Cuenta, por estudiante y tema, las preguntas activas cuya tarjeta FSRS está vencida (`due_at <= now()`).

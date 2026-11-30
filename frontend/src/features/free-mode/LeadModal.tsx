@@ -8,8 +8,8 @@ import { useToast } from "../../components/ui/use-toast";
 import { registerFreeModeLead } from "./api";
 import { leadSchema, type LeadValues } from "./lead-fields";
 
-/** Modal de registro del modo gratuito (obligatorio: no se cierra sin registrarse): nombres, apellidos, correo, WhatsApp y consentimiento. */
-export function LeadModal({ onRegistered }: { onRegistered: (givenNames: string) => void }) {
+/** Modal de registro del modo gratuito (se puede cerrar sin registrarse): nombres, apellidos, correo, WhatsApp y consentimiento. */
+export function LeadModal({ onRegistered, onDismiss }: { onRegistered: (givenNames: string) => void; onDismiss: () => void }) {
   const toast = useToast();
   const { register, handleSubmit, formState: { errors } } = useForm<LeadValues>({
     resolver: zodResolver(leadSchema),
@@ -21,7 +21,7 @@ export function LeadModal({ onRegistered }: { onRegistered: (givenNames: string)
     onError: (error) => toast.error(error.message),
   });
 
-  return <ModalForm title="Déjanos tus datos" confirmLabel="Continuar" pendingLabel="Guardando…" pending={save.isPending} dismissible={false} onSubmit={() => void handleSubmit((values) => save.mutate(values))()}>
+  return <ModalForm title="Déjanos tus datos" confirmLabel="Continuar" pendingLabel="Guardando…" pending={save.isPending} onCancel={onDismiss} onSubmit={() => void handleSubmit((values) => save.mutate(values))()}>
     <p className="text-sm text-slate-600 dark:text-slate-300">Te contactaremos por correo o WhatsApp con información de nuestros planes. Solo usaremos tus datos para eso y puedes retirar tu consentimiento cuando quieras.</p>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Nombres" error={errors.given_names?.message}><Input autoComplete="given-name" {...register("given_names")} /></Field>

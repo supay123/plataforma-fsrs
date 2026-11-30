@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 import { Alert, Card, EmptyState, Field, PageHeader, Select } from "../../components/ui";
+import { ScrollableTabs } from "../../components/ui/scrollable-tabs";
 import { PageSkeleton } from "../../components/ui/skeleton";
 import { listColleges } from "../colleges/api";
 import { MedalSettings } from "../medals/MedalSettings";
@@ -37,10 +38,10 @@ export function AdminSettings({ security }: { security: ReactNode }) {
         </Field>
       </div>
     </Card>}
-    <div role="tablist" aria-label="Configuración" className="mb-6 flex gap-2 border-b-2 border-line">
+    <ScrollableTabs label="Configuración" className="mb-6">
       {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-        className={clsx("-mb-0.5 border-b-2 px-4 py-3 font-semibold transition", tab === id ? "border-primary text-primary-text" : "border-transparent text-fg-muted hover:text-fg")}>{label}</button>)}
-    </div>
+        className={clsx("shrink-0 whitespace-nowrap border-b-2 px-4 py-3 font-semibold transition", tab === id ? "border-primary text-primary-text" : "border-transparent text-fg-muted hover:text-fg")}>{label}</button>)}
+    </ScrollableTabs>
     {tab === "security" ? security
       : tab === "theme" ? institutionTab((current) => <ThemeSettings college={current} />)
         : tab === "xp" ? institutionTab((current) => <XpSettings college={current} />)

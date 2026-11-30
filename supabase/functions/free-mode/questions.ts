@@ -3,7 +3,7 @@ import { AppError, json } from "../_shared/errors.ts";
 import { FREE_MODE_QUESTION_COUNT, pickRandom } from "../_shared/free-mode.ts";
 import type { EdgeContext } from "../_shared/types.ts";
 import { uuid } from "../_shared/validation.ts";
-import { demoCollegeId } from "./demo-college.ts";
+import { requireDemoTopic } from "../_shared/demo-college.ts";
 import type { FreeModeQuestion } from "./interfaces.ts";
 
 /**
@@ -20,30 +20,8 @@ export async function getQuestions(
     new URL(request.url).searchParams.get("topic_id"),
     "topic_id",
   );
-  const collegeId = await demoCollegeId(context);
   const { supabaseAdmin } = context;
-
-  const { data: topic, error: topicError } = await supabaseAdmin
-    .from(TABLES.topics)
-    .select("id,name,course_id")
-    .eq("id", topicId)
-    .eq("status", "active")
-    .maybeSingle();
-  if (topicError) {
-    throw new AppError(500, "free_mode_lookup_failed", topicError.message);
-  }
-  const { data: course } = topic
-    ? await supabaseAdmin
-      .from(TABLES.courses)
-      .select("id")
-      .eq("id", topic.course_id)
-      .eq("college_id", collegeId)
-      .eq("status", "active")
-      .maybeSingle()
-    : { data: null };
-  if (!topic || !course) {
-    throw new AppError(404, "topic_not_found", "Topic not found.");
-  }
+  const topic = await requireDemoTopic(context, topicId);
 
   const { data: questions, error } = await supabaseAdmin
     .from(TABLES.questions)

@@ -212,6 +212,13 @@ opcionales (botones a la derecha). El título usa `type-display` (Archivo ancho)
 `className` permite quitar el margen inferior (`mb-0! portal:mb-0!`) cuando la
 página ya separa sus bloques con `gap`.
 
+### ScrollableTabs
+
+`components/ui/scrollable-tabs.tsx`. Contenedor `role="tablist"` (`label` = nombre accesible)
+con scroll horizontal sin barra; cuando hay pestañas fuera de vista muestra `<` y/o `>`
+en el borde. Los botones hijos llevan `shrink-0 whitespace-nowrap` y su propio
+`border-b-2` (la línea inferior la pone el contenedor). Se usa en Configuración del admin.
+
 ### Alert
 
 Aviso dentro de la página. `tone`: `"info"` (por defecto), `"success"` o
@@ -365,7 +372,7 @@ hasta que se migren.
 
 | Componente | Descripción |
 | --- | --- |
-| `PortalLayout` | Estructura de los portales. Escritorio: cuadrícula `menú \| contenido` con menú lateral `sticky` (usuario y "Salir" abajo) que se puede reducir a solo iconos (la cabeza de la mascota lo vuelve a expandir; el estado se recuerda en `localStorage`). Móvil: cabecera con el logo y "Cerrar sesión", y barra inferior fija de iconos con las mismas secciones. Durante una práctica la barra se oculta y la cabecera ofrece salir. Expone `--menu-w` (ancho del menú) para elementos fijos como el pie de la práctica. Se usa en `app/router.tsx` con `role="admin" \| "teacher" \| "student"`. Las páginas internas pueden activar el modo práctica con los hooks de `portal-mode.ts` (ver abajo). |
+| `PortalLayout` | Estructura de los portales. Escritorio: cuadrícula `menú \| contenido` con menú lateral `sticky` (usuario y "Salir" abajo) que se puede reducir a solo iconos (la cabeza de la mascota lo vuelve a expandir; el estado se recuerda en `localStorage`). Móvil: cabecera con el logo y "Cerrar sesión", y barra inferior fija de iconos con las mismas secciones. El admin (muchas secciones) no lleva barra inferior: en su cabecera móvil, una hamburguesa en lugar del logo abre un panel con todas las secciones. Durante una práctica la barra se oculta y la cabecera ofrece salir. Expone `--menu-w` (ancho del menú) para elementos fijos como el pie de la práctica. Se usa en `app/router.tsx` con `role="admin" \| "teacher" \| "student"`. Las páginas internas pueden activar el modo práctica con los hooks de `portal-mode.ts` (ver abajo). |
 | `AuthLayout` | Pantalla partida para el acceso (login, registro, invitación, nueva contraseña y renovación): fondo blanco con el logo y el formulario a la izquierda, y a la derecha una portada en índigo con la vista previa `public/image/preview.webp` (en móvil aparece debajo del formulario). Usa `wide` para formularios de dos columnas, `action` para mostrar algo a la derecha del logo (p. ej. el botón "Iniciar sesión" del registro) y `cover` (`{ title, description }`) para el texto de la portada. |
 | `PublicPage` | Página pública con el logo arriba y el pie de página legal. |
 | `PublicFooter` | Pie de página con enlaces legales y datos de la empresa (ya incluido en `PublicPage`). |
@@ -430,6 +437,8 @@ las páginas públicas (`slate`/`emerald` fijos); la página activa la clase `da
 | --- | --- |
 | `api.ts` | `getFreeModeCatalog`, `getFreeModeQuestions(topicId)` y `registerFreeModeLead`, más los tipos del catálogo, las preguntas y el lead. |
 | `FreeModeSelector.tsx` | Formulario en cascada grupo → curso → tema; entrega el tema con `onStart`. |
+| `TopicCascadeSelects.tsx` | Los tres selectores en cascada (controlado: `groups`, `value`, `onChange`; el estado vacío está en `topic-selection.ts`). Lo usan `FreeModeSelector` y el formulario de Promociones. |
+| `PracticeSkeleton.tsx` | Forma de la pregunta mientras se traen las preguntas (modo gratuito y promociones). |
 | `FreeQuestionRunner.tsx` | Guarda el estado de la prueba (elegir, confirmar, racha) y dibuja la pregunta con `PracticeQuestion` (`features/sessions/`), el mismo componente de la práctica del estudiante, con las respuestas correctas que ya trae cada pregunta. Devuelve las respuestas con `onFinish`. La página `/gratis` usa los colores del portal (`portal bg-base`). |
 | `LeadModal.tsx` | `ModalForm` (el modal compartido, obligatorio) de registro, que se abre al terminar la prueba sobre los planes y no se cierra sin registrarse: nombres, apellidos, correo, WhatsApp, consentimiento de datos y campo trampa oculto (`website`). Los errores del servidor salen en toast. |
 | `lead-fields.ts` | Esquema zod del lead; reutiliza los campos de `features/registration/fields.ts`. |
@@ -438,6 +447,10 @@ Al terminar la prueba se muestran los planes con `PlanCards` (con «Acertaste X 
 `bg-white/10!` para que se vea sobre el fondo oscuro). El botón «Probar gratis» del hero es
 `FreeButton` en `pages/HomePage.tsx` y baja al slide. En el admin de colegios, `features/colleges/demo.ts`
 (`isDemoCollege`) marca la institución demo como protegida.
+
+## Promociones (`features/promotions/`)
+
+Links de prueba con precio exclusivo. El admin los gestiona en **Promociones** (`/admin/promociones`, `PromotionManagement`): lista con el nombre de la promoción, el link y su botón de copiar, un botón de información (modal con todos los datos y las personas que lo intentaron), crear/editar con `ModalForm` (nombre, grupo → curso → tema con `TopicCascadeSelects`, cantidad de preguntas, precio y, bajo la casilla «Más configuraciones», preguntas mínimas (0 a N, por defecto 0 = gana quien termine), intentos y código opcional) y eliminar (borra los intentos). Quien abre `/promocion/:promotionId` (`pages/public/PromotionPage.tsx`) hace la prueba con `FreeQuestionRunner` y, al terminar, ve según su estado: premio con botón de WhatsApp al número de reclamos (`claimWhatsappUrl`, el código va en el mensaje solo si existe), «Inténtalo otra vez», «No te desanimes» o «Este link ya no está disponible». El dispositivo se identifica con un token anónimo en `localStorage` (`promotionDeviceToken`), no con la IP. Las preguntas se corrigen al instante en el navegador, pero el servidor vuelve a calificar al enviar.
 
 ## Cursos (`features/courses/`)
 
@@ -557,6 +570,7 @@ profesor. Los enlaces internos se arman con `lib/portal-paths.ts`
 | Utilidad | Archivo | Descripción |
 | --- | --- | --- |
 | `invokeFunction(nombre, cuerpo, { method })` | `lib/api/functions.ts` | Llama a una Edge Function (`GET`, `POST`, `PUT` o `DELETE`) y lanza un `AppError` si falla. Las páginas no la usan directamente: cada dominio la envuelve en su `api.ts`. |
+| `copyText(texto)` | `lib/clipboard.ts` | Copia al portapapeles y devuelve si lo logró. Usa `navigator.clipboard` y, si falla (Safari antiguo, iOS, sin HTTPS), un textarea con `execCommand("copy")`. Llamarla directo desde el clic, sin `await` antes. |
 | `normalizeError(error)` y `AppError` | `lib/api/errors.ts` | Convierte cualquier error en un `AppError` con `code`, `message` en español y `details`. Los textos en español de cada código de error están en `translatedMessages`. |
 | `translateDatabaseError(error)` | `lib/api/errors.ts` | Traduce al español las reglas de la base de datos que PostgREST devuelve crudas (índice único de nombre de curso, límites de 8 cursos, 25 temas y 50 preguntas, mismo colegio) y devuelve un `AppError` con código `database_rule`. Si no reconoce el error, lo devuelve igual. Se aplica en el `api.ts` del dominio (ejemplo: `features/courses/api.ts`); para una regla nueva, agrégala a `databaseMessages`. |
 | `useNow()` y `secondsUntil(fecha, ahora)` | `lib/use-now.ts` | Hora actual que se actualiza cada segundo y segundos que faltan para una fecha (cuentas regresivas como "Reenviar en 45 s"). |

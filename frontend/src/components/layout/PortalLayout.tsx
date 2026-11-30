@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, PanelLeftClose, Route as RouteIcon, Settings, Trophy, Users } from "lucide-react";
+import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, Menu, PanelLeftClose, Route as RouteIcon, Settings, Tag, Trophy, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
@@ -17,7 +17,7 @@ import { PortalModeContext, type LeaveWarning, type PortalModeApi } from "./port
 type NavItem = { to: string; label: string; icon: typeof Users };
 
 const links: Record<AppRole, NavItem[]> = {
-  admin: [{ to: "/admin/usuarios", label: "Usuarios", icon: Users }, { to: "/admin/cursos", label: "Cursos", icon: BookOpen }, { to: "/admin/colegios", label: "Colegios", icon: Building2 }, { to: "/admin/asignaciones", label: "Asignaciones", icon: ListChecks }, { to: "/admin/ruta", label: "Modo ruta", icon: RouteIcon }],
+  admin: [{ to: "/admin/usuarios", label: "Usuarios", icon: Users }, { to: "/admin/cursos", label: "Cursos", icon: BookOpen }, { to: "/admin/colegios", label: "Colegios", icon: Building2 }, { to: "/admin/asignaciones", label: "Asignaciones", icon: ListChecks }, { to: "/admin/ruta", label: "Modo ruta", icon: RouteIcon }, { to: "/admin/promociones", label: "Promociones", icon: Tag }],
   teacher: [{ to: "/profesor/cursos", label: "Cursos", icon: BookOpen }, { to: "/profesor/estudiantes", label: "Estudiantes", icon: Users }, { to: "/profesor/ruta", label: "Modo ruta", icon: RouteIcon }],
   student: [{ to: "/estudiante", label: "Mi aprendizaje", icon: GraduationCap }, { to: "/estudiante/logros", label: "Mis logros", icon: Trophy }, { to: "/estudiante/ruta", label: "Modo ruta", icon: RouteIcon }],
 };
@@ -70,6 +70,7 @@ export function PortalLayout({ role }: { role: AppRole }) {
   // si el usuario lo expande, vuelve a reducirse en la próxima práctica.
   const [focus, setFocusState] = useState(false);
   const [focusExpanded, setFocusExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [leaveWarning, setLeaveWarning] = useState<LeaveWarning | null>(null);
   const portalMode = useMemo<PortalModeApi>(() => ({
     setFocus: (value) => { setFocusState(value); setFocusExpanded(false); },
@@ -133,14 +134,29 @@ export function PortalLayout({ role }: { role: AppRole }) {
     </div>
   </aside>;
 
+  // En el admin (muchas secciones) el menú móvil es una hamburguesa en la cabecera, en lugar del logo y la barra inferior.
+  const hasMobileMenu = role === "admin";
+  const closeMenuAnd = (to: string) => (event: { preventDefault: () => void }) => { setMenuOpen(false); go(to)(event); };
+
   // Durante una práctica no hay cabecera en celular: la pregunta trae su propia X para salir.
   const mobileHeader = <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b-2 border-line bg-blocks px-4 text-on-blocks md:hidden">
-    <Logo onLight={mode === "light"} className="h-6" />
+    {hasMobileMenu
+      ? <button type="button" aria-label="Menú" aria-expanded={menuOpen} className="rounded-xl p-2 text-fg-muted hover:bg-line hover:text-fg" onClick={() => setMenuOpen(!menuOpen)}><Menu size={24} /></button>
+      : <Logo onLight={mode === "light"} className="h-6" />}
     <div className="flex items-center gap-1"><ThemeToggle /><button type="button" aria-label="Cerrar sesión" className="rounded-xl p-2 text-fg-muted hover:bg-line hover:text-fg" onClick={() => leave(() => logout())}><LogOut size={20} /></button></div>
+    {hasMobileMenu && menuOpen && <>
+      <button type="button" aria-label="Cerrar menú" className="fixed inset-0 top-14 -z-10 cursor-default bg-black/40" onClick={() => setMenuOpen(false)} />
+      <nav aria-label="Principal (móvil)" className="absolute inset-x-0 top-full grid gap-1 border-b-2 border-line bg-blocks p-3 shadow-xl">
+        {sections.map((item) => <NavLink key={item.to} to={item.to} onClick={closeMenuAnd(item.to)}
+          className={({ isActive: active }) => clsx("flex items-center gap-3 rounded-xl px-4 py-3 font-medium transition", isActive(item, active) ? "bg-primary-soft text-primary-text" : "text-fg-muted hover:bg-line hover:text-fg")}>
+          <item.icon size={20} />{item.label}
+        </NavLink>)}
+      </nav>
+    </>}
   </header>;
 
-  // Barra inferior: solo iconos; el activo lleva una línea debajo. Se oculta durante una práctica.
-  const bottomBar = !focus && <nav aria-label="Principal (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t-2 border-line bg-blocks pb-[env(safe-area-inset-bottom)] text-on-blocks md:hidden">
+  // Barra inferior: solo iconos; el activo lleva una línea debajo. Se oculta durante una práctica y en el admin.
+  const bottomBar = !focus && !hasMobileMenu && <nav aria-label="Principal (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t-2 border-line bg-blocks pb-[env(safe-area-inset-bottom)] text-on-blocks md:hidden">
     {sections.map((item) => <NavLink key={item.to} to={item.to} aria-label={item.label} onClick={go(item.to)}
       className={({ isActive: active }) => clsx("relative grid h-16 place-items-center transition", isActive(item, active) ? "text-fg" : "text-fg-faint hover:text-fg-muted")}>
       {({ isActive: active }) => <>
@@ -155,7 +171,7 @@ export function PortalLayout({ role }: { role: AppRole }) {
       {sidebar}
       <div className="min-w-0">
         {!focus && mobileHeader}
-        <main className={clsx("p-4 md:p-8", focus ? "pb-20" : "pb-20 md:pb-16")}>
+        <main className={clsx("p-4 md:p-8", focus ? "pb-20" : clsx("md:pb-16", hasMobileMenu ? "pb-8" : "pb-20"))}>
           <div className="@container mx-auto max-w-7xl">{role === "student" && profile && <PlanExpiryBanner profile={profile} />}<Outlet /></div>
         </main>
       </div>
