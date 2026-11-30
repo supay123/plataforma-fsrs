@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, PanelLeftClose, Route as RouteIcon, Settings, Trophy, Users } from "lucide-react";
+import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, Menu, PanelLeftClose, Route as RouteIcon, Settings, Tag, Trophy, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
@@ -17,13 +17,15 @@ import { PortalModeContext, type LeaveWarning, type PortalModeApi } from "./port
 type NavItem = { to: string; label: string; icon: typeof Users };
 
 const links: Record<AppRole, NavItem[]> = {
-  admin: [{ to: "/admin/usuarios", label: "Usuarios", icon: Users }, { to: "/admin/cursos", label: "Cursos", icon: BookOpen }, { to: "/admin/colegios", label: "Colegios", icon: Building2 }, { to: "/admin/asignaciones", label: "Asignaciones", icon: ListChecks }, { to: "/admin/ruta", label: "Modo ruta", icon: RouteIcon }],
+  admin: [{ to: "/admin/usuarios", label: "Usuarios", icon: Users }, { to: "/admin/cursos", label: "Cursos", icon: BookOpen }, { to: "/admin/colegios", label: "Colegios", icon: Building2 }, { to: "/admin/asignaciones", label: "Asignaciones", icon: ListChecks }, { to: "/admin/ruta", label: "Modo ruta", icon: RouteIcon }, { to: "/admin/promociones", label: "Promociones", icon: Tag }],
   teacher: [{ to: "/profesor/cursos", label: "Cursos", icon: BookOpen }, { to: "/profesor/estudiantes", label: "Estudiantes", icon: Users }, { to: "/profesor/ruta", label: "Modo ruta", icon: RouteIcon }],
   student: [{ to: "/estudiante", label: "Mi aprendizaje", icon: GraduationCap }, { to: "/estudiante/logros", label: "Mis logros", icon: Trophy }, { to: "/estudiante/ruta", label: "Modo ruta", icon: RouteIcon }],
 };
 const settingsPath: Record<AppRole, string> = { admin: "/admin/configuracion", teacher: "/profesor/configuracion", student: "/estudiante/configuracion" };
 const rankingPath: Record<AppRole, string> = { admin: "", teacher: "/profesor/ranking", student: "/estudiante/ranking" };
 const STORAGE_KEY = "portal-menu-collapsed";
+// Cuántos iconos caben en la barra inferior; con más secciones, las últimas pasan al panel «Más».
+const MOBILE_BAR_LIMIT = 5;
 
 // El navegador puede bloquear el almacenamiento: el menú funciona igual sin recordar el estado.
 function readCollapsed() {
@@ -70,6 +72,7 @@ export function PortalLayout({ role }: { role: AppRole }) {
   // si el usuario lo expande, vuelve a reducirse en la próxima práctica.
   const [focus, setFocusState] = useState(false);
   const [focusExpanded, setFocusExpanded] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [leaveWarning, setLeaveWarning] = useState<LeaveWarning | null>(null);
   const portalMode = useMemo<PortalModeApi>(() => ({
     setFocus: (value) => { setFocusState(value); setFocusExpanded(false); },
@@ -140,15 +143,37 @@ export function PortalLayout({ role }: { role: AppRole }) {
   </header>;
 
   // Barra inferior: solo iconos; el activo lleva una línea debajo. Se oculta durante una práctica.
-  const bottomBar = !focus && <nav aria-label="Principal (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t-2 border-line bg-blocks pb-[env(safe-area-inset-bottom)] text-on-blocks md:hidden">
-    {sections.map((item) => <NavLink key={item.to} to={item.to} aria-label={item.label} onClick={go(item.to)}
-      className={({ isActive: active }) => clsx("relative grid h-16 place-items-center transition", isActive(item, active) ? "text-fg" : "text-fg-faint hover:text-fg-muted")}>
-      {({ isActive: active }) => <>
-        <item.icon size={24} strokeWidth={isActive(item, active) ? 2.2 : 1.8} />
-        {isActive(item, active) && <span aria-hidden className="absolute bottom-1.5 h-[3px] w-10 rounded-full bg-current" />}
-      </>}
-    </NavLink>)}
-  </nav>;
+  // Si hay más secciones de las que caben, el último lugar es «Más» y abre un panel con el resto.
+  const hasOverflow = sections.length > MOBILE_BAR_LIMIT;
+  const barSections = hasOverflow ? sections.slice(0, MOBILE_BAR_LIMIT - 1) : sections;
+  const overflowSections = hasOverflow ? sections.slice(MOBILE_BAR_LIMIT - 1) : [];
+  const overflowActive = overflowSections.some((item) => isActive(item, pathname === item.to || pathname.startsWith(`${item.to}/`)));
+  const barItemClass = (active: boolean) => clsx("relative grid h-16 place-items-center transition", active ? "text-fg" : "text-fg-faint hover:text-fg-muted");
+  const activeLine = <span aria-hidden className="absolute bottom-1.5 h-[3px] w-10 rounded-full bg-current" />;
+  const bottomBar = !focus && <>
+    {moreOpen && <>
+      <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-30 cursor-default bg-black/40 md:hidden" onClick={() => setMoreOpen(false)} />
+      <nav aria-label="Más secciones" className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 grid gap-1 rounded-2xl border-2 border-line bg-blocks p-2 text-on-blocks shadow-xl md:hidden">
+        {overflowSections.map((item) => <NavLink key={item.to} to={item.to} onClick={(event) => { setMoreOpen(false); go(item.to)(event); }}
+          className={({ isActive: active }) => clsx("flex items-center gap-3 rounded-xl px-4 py-3 font-medium transition", isActive(item, active) ? "bg-primary-soft text-primary-text" : "text-fg-muted hover:bg-line hover:text-fg")}>
+          <item.icon size={20} />{item.label}
+        </NavLink>)}
+      </nav>
+    </>}
+    <nav aria-label="Principal (móvil)" className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t-2 border-line bg-blocks pb-[env(safe-area-inset-bottom)] text-on-blocks md:hidden">
+      {barSections.map((item) => <NavLink key={item.to} to={item.to} aria-label={item.label} onClick={(event) => { setMoreOpen(false); go(item.to)(event); }}
+        className={({ isActive: active }) => barItemClass(isActive(item, active))}>
+        {({ isActive: active }) => <>
+          <item.icon size={24} strokeWidth={isActive(item, active) ? 2.2 : 1.8} />
+          {isActive(item, active) && activeLine}
+        </>}
+      </NavLink>)}
+      {hasOverflow && <button type="button" aria-label="Más secciones" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)} className={barItemClass(moreOpen || overflowActive)}>
+        <Menu size={24} strokeWidth={moreOpen || overflowActive ? 2.2 : 1.8} />
+        {overflowActive && activeLine}
+      </button>}
+    </nav>
+  </>;
 
   return <PortalModeContext.Provider value={portalMode}>
     <div className={clsx("portal min-h-dvh overflow-x-clip bg-base text-on-base md:grid md:transition-[grid-template-columns] md:duration-200", mode === "dark" && "dark")} style={{ gridTemplateColumns: "var(--menu-w) minmax(0, 1fr)", "--menu-w": compactDesktop ? "4.5rem" : "16rem" } as CSSProperties}>

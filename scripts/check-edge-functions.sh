@@ -28,6 +28,7 @@ function_dirs=(
   mercadopago
   medals
   free-mode
+  promotions
   achievements
   ranking
 )

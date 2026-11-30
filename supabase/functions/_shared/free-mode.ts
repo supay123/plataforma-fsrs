@@ -29,10 +29,13 @@ export interface CatalogSource {
 
 /**
  * Grupos → cursos → temas para los selectores. Solo aparecen los temas con
- * preguntas suficientes para una prueba, y no los cursos ni grupos que se
- * quedan sin temas.
+ * preguntas suficientes para una prueba (`minimumQuestions`), y no los cursos
+ * ni grupos que se quedan sin temas.
  */
-export function buildCatalog(source: CatalogSource): FreeModeCatalogGroup[] {
+export function buildCatalog(
+  source: CatalogSource,
+  minimumQuestions: number = FREE_MODE_QUESTION_COUNT,
+): FreeModeCatalogGroup[] {
   const groups: FreeModeCatalogGroup[] = [];
   for (const teacher of source.teachers) {
     const courses = source.courses
@@ -43,8 +46,7 @@ export function buildCatalog(source: CatalogSource): FreeModeCatalogGroup[] {
         topics: source.topics
           .filter((topic) =>
             topic.course_id === course.id &&
-            (source.questionCounts.get(topic.id) ?? 0) >=
-              FREE_MODE_QUESTION_COUNT
+            (source.questionCounts.get(topic.id) ?? 0) >= minimumQuestions
           )
           .sort((first, second) => first.position - second.position)
           .map((topic) => ({ id: topic.id, name: topic.name })),

@@ -441,3 +441,6 @@ verify_jwt = false
 
 [functions.free-mode]
 verify_jwt = false
+
+[functions.promotions]
+verify_jwt = false

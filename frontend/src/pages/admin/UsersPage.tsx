@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "../../components/ui";
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, PasswordInput, Select } from "../../components/ui";
 import { PageSkeleton } from "../../components/ui/skeleton";
 import { useModal } from "../../components/ui/use-modal";
 import { listColleges } from "../../features/colleges/api";
@@ -152,7 +152,7 @@ ${credentials.temporary_password ?? ""}`)}>Copiar</Button>
                   <Field label="Colegio"><Select required value={form.college_id} onChange={(event) => setForm({ ...form, college_id: event.target.value })}><option value="">Seleccionar</option>{activeColleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}</Select></Field>
                   <Field label="Nombre"><Input required value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} /></Field>
                   <Field label="Código"><Input required value={form.user_code} onChange={(event) => setForm({ ...form, user_code: event.target.value })} /></Field>
-                  <Field label="Contraseña (opcional)"><Input type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></Field>
+                  <Field label="Contraseña (opcional)"><PasswordInput value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></Field>
                   <Button disabled={create.isPending}>Crear usuario</Button>
                 </form>
               </>}

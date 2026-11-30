@@ -5,23 +5,14 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Logo } from "../../components/layout/Logo";
 import { Alert } from "../../components/ui";
 import { useModal } from "../../components/ui/use-modal";
-import { Skeleton } from "../../components/ui/skeleton";
 import { useTheme } from "../../lib/theme/theme-context";
 import { getFreeModeQuestions } from "../../features/free-mode/api";
+import { PracticeSkeleton } from "../../features/free-mode/PracticeSkeleton";
 import { FreeQuestionRunner } from "../../features/free-mode/FreeQuestionRunner";
 import { LeadModal } from "../../features/free-mode/LeadModal";
 import { PlanCards } from "../../features/payments/PlanCards";
 
 type Stage = { name: "practice" } | { name: "plans"; correctCount: number; total: number; givenNames: string | null };
-
-/** Forma de la pregunta mientras se traen las 10 preguntas del tema. */
-function PracticeSkeleton() {
-  return <div role="status" aria-busy="true" aria-label="Cargando" className="mx-auto grid max-w-2xl gap-5">
-    <Skeleton height={12} rounded="full" className="bg-white/10!" />
-    <Skeleton height={112} rounded="2xl" className="bg-white/10!" />
-    {[0, 1, 2, 3].map((item) => <Skeleton key={item} height={56} rounded="xl" className="bg-white/10!" />)}
-  </div>;
-}
 
 /** Prueba gratuita a pantalla completa y sin footer: 10 preguntas del tema elegido en el home (`?tema=`), al terminar ver los planes con el modal para dejar sus datos. */
 export function FreeModePage() {
@@ -70,7 +61,7 @@ export function FreeModePage() {
         <PlanCards className="mt-10 w-full" />
       </>}
 
-      {leadOpen && <LeadModal onRegistered={(givenNames) => { setLeadOpen(false); setStage((current) => current.name === "plans" ? { ...current, givenNames } : current); }} />}
+      {leadOpen && <LeadModal onDismiss={() => setLeadOpen(false)} onRegistered={(givenNames) => { setLeadOpen(false); setStage((current) => current.name === "plans" ? { ...current, givenNames } : current); }} />}
     </main>
   </div>;
 }

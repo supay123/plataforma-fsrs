@@ -8,6 +8,7 @@ import { RoleGuard } from "./guards";
 // Referencias visuales de estilo: solo en desarrollo (no se incluyen en producción)
 const ChanconStylePage = import.meta.env.DEV ? lazy(() => import("../pages/style-guide/ChanconStylePage").then((m) => ({ default: m.ChanconStylePage }))) : null;
 const SignUpPage = lazy(() => import("../pages/public/SignUpPage").then((m) => ({ default: m.SignUpPage })));
+const PromotionPage = lazy(() => import("../pages/public/PromotionPage").then((m) => ({ default: m.PromotionPage })));
 const FreeModePage = lazy(() => import("../pages/public/FreeModePage").then((m) => ({ default: m.FreeModePage })));
 const InvitationPage = lazy(() => import("../pages/public/InvitationPage").then((m) => ({ default: m.InvitationPage })));
 const ResetPasswordPage = lazy(() => import("../pages/public/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage })));
@@ -16,6 +17,7 @@ const PrivacyPage = lazy(() => import("../pages/public/LegalPages").then((m) => 
 const RefundPolicyPage = lazy(() => import("../pages/public/LegalPages").then((m) => ({ default: m.RefundPolicyPage })));
 const ComplaintsBookPage = lazy(() => import("../pages/public/ComplaintsBookPage").then((m) => ({ default: m.ComplaintsBookPage })));
 const VersionPage = lazy(() => import("../pages/public/VersionPage").then((m) => ({ default: m.VersionPage })));
+const AdminPromotionsPage = lazy(() => import("../pages/admin/PromotionsPage").then((m) => ({ default: m.PromotionsPage })));
 const AdminRoutePage = lazy(() => import("../pages/admin/RoutePage").then((m) => ({ default: m.RoutePage })));
 const AdminRouteLessonsPage = lazy(() => import("../pages/admin/RoutePage").then((m) => ({ default: m.RouteLessonsPage })));
 const AdminRouteLessonJsonPage = lazy(() => import("../pages/admin/RoutePage").then((m) => ({ default: m.RouteLessonJsonPage })));
@@ -50,6 +52,7 @@ export function AppRouter() {
     <Route path="/" element={<HomePage />} />
     {ChanconStylePage && <Route path="/textura/chancon" element={<ChanconStylePage />} />}
     <Route path="/gratis" element={<FreeModePage />} />
+    <Route path="/promocion/:promotionId" element={<PromotionPage />} />
     <Route path="/terminos" element={<TermsPage />} />
     <Route path="/privacidad" element={<PrivacyPage />} />
     <Route path="/reembolsos" element={<RefundPolicyPage />} />
@@ -63,7 +66,7 @@ export function AppRouter() {
     <Route path="/estudiante/invitacion" element={<InvitationPage />} />
     <Route path="/estudiante/renovar" element={<RoleGuard role="student" allowExpired><RenewPage /></RoleGuard>} />
     <Route path="/admin" element={<RoleGuard role="admin"><PortalLayout role="admin" /></RoleGuard>}>
-      <Route index element={<Navigate to="usuarios" replace />} /><Route path="usuarios" element={<UsersPage />} /><Route path="usuarios/:userId" element={<UserAccountPage />} /><Route path="cursos" element={<AdminCoursesPage />} /><Route path="cursos/:courseId" element={<TopicsPage />} /><Route path="temas/:topicId/importar" element={<ImportPage />} /><Route path="colegios" element={<CollegesPage />} /><Route path="asignaciones" element={<AssignmentsPage />} /><Route path="ruta" element={<AdminRoutePage />} /><Route path="ruta/temas/:topicId" element={<AdminRouteLessonsPage />} /><Route path="ruta/lecciones/:lessonId/json" element={<AdminRouteLessonJsonPage />} /><Route path="profesores/:teacherId" element={<TeacherDetailPage />} /><Route path="configuracion" element={<SecurityPage />} />
+      <Route index element={<Navigate to="usuarios" replace />} /><Route path="usuarios" element={<UsersPage />} /><Route path="usuarios/:userId" element={<UserAccountPage />} /><Route path="cursos" element={<AdminCoursesPage />} /><Route path="cursos/:courseId" element={<TopicsPage />} /><Route path="temas/:topicId/importar" element={<ImportPage />} /><Route path="colegios" element={<CollegesPage />} /><Route path="asignaciones" element={<AssignmentsPage />} /><Route path="ruta" element={<AdminRoutePage />} /><Route path="promociones" element={<AdminPromotionsPage />} /><Route path="ruta/temas/:topicId" element={<AdminRouteLessonsPage />} /><Route path="ruta/lecciones/:lessonId/json" element={<AdminRouteLessonJsonPage />} /><Route path="profesores/:teacherId" element={<TeacherDetailPage />} /><Route path="configuracion" element={<SecurityPage />} />
     </Route>
     <Route path="/profesor" element={<RoleGuard role="teacher"><PortalLayout role="teacher" /></RoleGuard>}>
       <Route index element={<Navigate to="cursos" replace />} /><Route path="ranking" element={<RankingPage role="teacher" />} /><Route path="cursos" element={<CoursesPage />} /><Route path="cursos/:courseId" element={<TopicsPage />} /><Route path="temas/:topicId/importar" element={<ImportPage />} /><Route path="estudiantes" element={<StudentsPage />} /><Route path="ruta" element={<TeacherRoutePage />} /><Route path="ruta/temas/:topicId" element={<TeacherRouteLessonsPage />} /><Route path="ruta/lecciones/:lessonId/json" element={<TeacherRouteLessonJsonPage />} /><Route path="estudiantes/:studentId/resultados" element={<StudentResultsPage />} /><Route path="sesiones/:sessionId" element={<ReviewPage />} /><Route path="configuracion" element={<SecurityPage />} />
