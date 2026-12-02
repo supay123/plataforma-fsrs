@@ -502,6 +502,53 @@ Deno.test({
     ) {
       await session.client.removeAllChannels();
     }
+
+    // El admin borra al anfitrión como a cualquier usuario y con él se va todo lo suyo.
+    const adminUser = await createUser("admin");
+    const { error: adminProfileError } = await adminClient.from(TABLES.profiles)
+      .insert({
+        id: adminUser.id,
+        role: "admin" as const,
+        user_code: `ADMIN-${suffix}`,
+        full_name: `Admin ${suffix}`,
+      });
+    assert.ifError(adminProfileError);
+    const adminSession = await signIn(adminUser.email);
+    const deleteResponse = await fetch(
+      `${url}/functions/v1/admin-delete-user`,
+      {
+        method: "POST",
+        headers: {
+          apikey: publishableKey!,
+          Authorization: `Bearer ${adminSession.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ user_id: host.id }),
+      },
+    );
+    assert.equal(deleteResponse.status, 200, await deleteResponse.text());
+    const remaining = await Promise.all([
+      adminClient.from(TABLES.profiles).select("*", {
+        count: "exact",
+        head: true,
+      }).eq("id", host.id),
+      adminClient.from(TABLES.liveHosts).select("*", {
+        count: "exact",
+        head: true,
+      }).eq("host_id", host.id),
+      adminClient.from(TABLES.liveRooms).select("*", {
+        count: "exact",
+        head: true,
+      }).eq("host_id", host.id),
+      adminClient.from(TABLES.liveRankings).select("*", {
+        count: "exact",
+        head: true,
+      }).eq("host_id", host.id),
+    ]);
+    for (const { count, error } of remaining) {
+      assert.ifError(error);
+      assert.equal(count, 0, "a deleted host must not keep any data");
+    }
   },
 });
 

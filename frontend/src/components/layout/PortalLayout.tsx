@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, Menu, PanelLeftClose, Route as RouteIcon, Settings, Tag, Trophy, Users } from "lucide-react";
+import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, Menu, PanelLeftClose, Radio, Route as RouteIcon, Settings, Tag, Trophy, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
@@ -20,9 +20,10 @@ const links: Record<AppRole, NavItem[]> = {
   admin: [{ to: "/admin/usuarios", label: "Usuarios", icon: Users }, { to: "/admin/cursos", label: "Cursos", icon: BookOpen }, { to: "/admin/colegios", label: "Colegios", icon: Building2 }, { to: "/admin/asignaciones", label: "Asignaciones", icon: ListChecks }, { to: "/admin/ruta", label: "Modo ruta", icon: RouteIcon }, { to: "/admin/promociones", label: "Promociones", icon: Tag }],
   teacher: [{ to: "/profesor/cursos", label: "Cursos", icon: BookOpen }, { to: "/profesor/estudiantes", label: "Estudiantes", icon: Users }, { to: "/profesor/ruta", label: "Modo ruta", icon: RouteIcon }],
   student: [{ to: "/estudiante", label: "Mi aprendizaje", icon: GraduationCap }, { to: "/estudiante/logros", label: "Mis logros", icon: Trophy }, { to: "/estudiante/ruta", label: "Modo ruta", icon: RouteIcon }],
+  host: [{ to: "/anfitrion", label: "Salas en vivo", icon: Radio }],
 };
-const settingsPath: Record<AppRole, string> = { admin: "/admin/configuracion", teacher: "/profesor/configuracion", student: "/estudiante/configuracion" };
-const rankingPath: Record<AppRole, string> = { admin: "", teacher: "/profesor/ranking", student: "/estudiante/ranking" };
+const settingsPath: Record<AppRole, string> = { admin: "/admin/configuracion", teacher: "/profesor/configuracion", student: "/estudiante/configuracion", host: "/anfitrion/configuracion" };
+const rankingPath: Record<AppRole, string> = { admin: "", teacher: "/profesor/ranking", student: "/estudiante/ranking", host: "" };
 const STORAGE_KEY = "portal-menu-collapsed";
 
 // El navegador puede bloquear el almacenamiento: el menú funciona igual sin recordar el estado.
@@ -79,7 +80,7 @@ export function PortalLayout({ role }: { role: AppRole }) {
   const compactDesktop = focus ? !focusExpanded : collapsed;
   const pathname = useLocation().pathname;
   // El ranking solo aparece si la institución lo activó con al menos una categoría.
-  const ranking = useRankingSettings(role !== "admin");
+  const ranking = useRankingSettings(role === "teacher" || role === "student");
   const toggle = (value: boolean) => {
     if (focus) { setFocusExpanded(!value); return; }
     setCollapsed(value);

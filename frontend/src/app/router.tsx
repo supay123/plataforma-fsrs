@@ -33,6 +33,7 @@ const SecurityPage = lazy(() => import("../pages/shared/SecurityPage").then((m) 
 const StudentCoursePage = lazy(() => import("../pages/student/CoursePage").then((m) => ({ default: m.StudentCoursePage })));
 const StudentAchievementsPage = lazy(() => import("../pages/student/AchievementsPage").then((m) => ({ default: m.StudentAchievementsPage })));
 const StudentReviewTopicsPage = lazy(() => import("../pages/student/ReviewTopicsPage").then((m) => ({ default: m.StudentReviewTopicsPage })));
+const HostRoomsPage = lazy(() => import("../pages/host/HostRoomsPage").then((m) => ({ default: m.HostRoomsPage })));
 const StudentDashboardPage = lazy(() => import("../pages/student/DashboardPage").then((m) => ({ default: m.StudentDashboardPage })));
 const RenewPage = lazy(() => import("../pages/student/RenewPage").then((m) => ({ default: m.RenewPage })));
 const SessionPage = lazy(() => import("../pages/student/SessionPage").then((m) => ({ default: m.SessionPage })));
@@ -61,6 +62,7 @@ export function AppRouter() {
     <Route path="/admin/login" element={<LoginPage role="admin" />} />
     <Route path="/profesor/login" element={<LoginPage role="teacher" />} />
     <Route path="/estudiante/login" element={<LoginPage role="student" />} />
+    <Route path="/anfitrion/login" element={<LoginPage role="host" />} />
     <Route path="/estudiante/sign-up" element={<SignUpPage />} />
     <Route path="/estudiante/reset" element={<ResetPasswordPage />} />
     <Route path="/estudiante/invitacion" element={<InvitationPage />} />
@@ -73,6 +75,9 @@ export function AppRouter() {
     </Route>
     <Route path="/estudiante" element={<RoleGuard role="student"><PortalLayout role="student" /></RoleGuard>}>
       <Route index element={<StudentDashboardPage />} /><Route path="ranking" element={<RankingPage role="student" />} /><Route path="logros" element={<StudentAchievementsPage />} /><Route path="repasar" element={<StudentReviewTopicsPage />} /><Route path="cursos/:courseId" element={<StudentCoursePage />} /><Route path="ruta" element={<StudentRoutePage />} /><Route path="ruta/lecciones/:lessonId" element={<StudentRouteLessonPage />} /><Route path="temas/:topicId/sesion" element={<SessionPage />} /><Route path="sesiones/:sessionId/revision" element={<ReviewPage />} /><Route path="configuracion" element={<SecurityPage />} />
+    </Route>
+    <Route path="/anfitrion" element={<RoleGuard role="host"><PortalLayout role="host" /></RoleGuard>}>
+      <Route index element={<HostRoomsPage />} /><Route path="configuracion" element={<SecurityPage />} />
     </Route>
     <Route path="*" element={<NotFoundPage />} />
   </Routes></Suspense>;

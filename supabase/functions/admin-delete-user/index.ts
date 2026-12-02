@@ -19,7 +19,7 @@ export default {
           .from(TABLES.profiles)
           .select("id,college_id,role,user_code,full_name")
           .eq("id", userId)
-          .in("role", ["teacher", "student"])
+          .in("role", ["teacher", "student", "host"])
           .maybeSingle();
         if (targetError) {
           throw new AppError(400, "user_lookup_failed", targetError.message);

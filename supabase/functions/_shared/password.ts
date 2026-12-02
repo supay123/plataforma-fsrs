@@ -51,7 +51,7 @@ export function assertPassword(password: string): void {
 }
 
 export function assertCredential(
-  role: "admin" | "teacher" | "student",
+  role: "admin" | "teacher" | "student" | "host",
   credential: string,
 ): void {
   if (role === "student" && /^\d{6}$/.test(credential)) return;
@@ -59,7 +59,7 @@ export function assertCredential(
 }
 
 export function generateCredential(
-  role: "admin" | "teacher" | "student",
+  role: "admin" | "teacher" | "student" | "host",
 ): string {
   return role === "student" ? generatePin() : generatePassword();
 }

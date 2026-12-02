@@ -47,6 +47,7 @@ function renderPage(path = "/estudiante/invitacion?code=link-code") {
     <Routes>
       <Route path="/estudiante/invitacion" element={<InvitationPage />} />
       <Route path="/estudiante/login" element={<p>Pantalla de login</p>} />
+      <Route path="/anfitrion/login" element={<p>Pantalla de login del anfitrión</p>} />
     </Routes>
   </MemoryRouter></ToastProvider></QueryClientProvider>);
 }
@@ -98,6 +99,16 @@ describe("InvitationPage", () => {
       code: "link-code", teacher_id: "teacher-1", given_names: "Lucía", family_names: "Mamani", phone: "987654321",
       identity_document_type: "DNI", identity_document_number: "12345678", password: "Invitada9", accepted_terms: true,
     });
+  });
+
+  it("sends a host to the host login after creating the account", async () => {
+    const user = userEvent.setup();
+    mocks.checkStudentInvitation.mockResolvedValue({ ...fixedInvitation, is_host: true });
+    renderPage();
+    await screen.findByLabelText("Correo electrónico");
+    await fillStudentData(user);
+    await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
+    expect(await screen.findByText("Pantalla de login del anfitrión")).toBeInTheDocument();
   });
 
   it("lets the student choose a group when the invitation has none", async () => {

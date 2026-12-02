@@ -13,6 +13,9 @@ export const BUSINESS = {
   social: [] as Array<{ label: string; url: string }>,
 };
 
+/** Enlace de WhatsApp con un mensaje ya escrito. Siempre sale de `BUSINESS.whatsapp`, para cambiar el número en un solo lugar. */
+export const whatsappUrl = (message?: string) => `https://wa.me/${BUSINESS.whatsapp}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
+
 // Los precios se cobran en soles con Yape, a través de Mercado Pago. Deben coincidir con PLANS en
 // supabase/functions/_shared/plans.ts, que es el que fija el monto cobrado.
 export type PlanId = "mensual" | "semestral";

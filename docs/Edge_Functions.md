@@ -46,8 +46,8 @@ pnpm exec supabase gen types --local --schema public \
 | --- | --- | --- |
 | `login-with-code` | Public | Authenticates an active admin, teacher, or in-range student using the application code and password. |
 | `admin-create-user` | Admin | Creates a teacher or student in Auth and `profiles`, optionally generates a temporary password, and records an audit event. |
-| `admin-update-user` | Admin | Changes a teacher/student code, name, college, or active status and records the changed fields. |
-| `admin-reset-user-credentials` | Admin | Changes a teacher/student code and password, optionally generating the password, with rollback of the code if the Auth update fails. |
+| `admin-update-user` | Admin | Changes a teacher/student/host code, name, college, or active status and records the changed fields. |
+| `admin-reset-user-credentials` | Admin | Changes a teacher/student/host code and password, optionally generating the password, with rollback of the code if the Auth update fails. |
 | `admin-student-account` | Admin | A student's account as seen by the admin: `GET /admin-student-account/profile?user_id=` returns the same profile the student sees in `GET /account/profile`; `PUT /admin-student-account/profile` replaces the editable fields with the same rules; `PUT /admin-student-account/email` (`user_id`, `email`) changes the email without verification, also for sign-in, and voids pending email-change codes and reset links (`409 email_taken`); `PUT /admin-student-account/group` (`user_id`, `teacher_id`) moves the student to another teacher's group through `edge_change_student_group`: ends the enrollments in other teachers' courses (their progress is deleted after 7 days unless the student returns), enrolls the student in the new teacher's courses and takes the teacher's college (`400 invalid_teacher`); the `GET` response also includes `group_teacher_ids`; `POST /admin-student-account/password-reset` (`user_id`) emails the student the same reset link as `POST /account/password-reset` (`409 student_email_required` if the student has no email); `DELETE /admin-student-account/password-reset?user_id=` voids it. `404 user_not_found` if `user_id` is not a student. |
 | `admin-renew-access` | Admin | Replaces a student's inclusive access-date range and optionally reactivates the profile. |
 | `import-questions` | Admin, teacher | Validates or confirms an official-template XLSX/JSON question import. A teacher is restricted to their own courses. |
@@ -404,7 +404,7 @@ pnpm exec supabase gen types --local --schema public \
   already ended.
 - `DELETE invitations?id=...`: deletes the invitation (its link stops working).
 - `GET student-invitation?code=...`: responds with `invitation` (`email`,
-  `teacher_id`, `teacher_name`, `college_id`, `college_name`,
+  `teacher_id`, `teacher_name`, `college_id`, `college_name`, `is_host`,
   `access_valid_from`, `access_valid_until`, `expires_at`) or
   `404 invalid_invitation`. A null `teacher_id` means the student must choose
   a group.

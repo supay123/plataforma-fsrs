@@ -30,6 +30,8 @@ export interface StudentInvitation {
   teacher_name: string | null;
   college_id: string | null;
   college_name: string | null;
+  /** La cuenta será de anfitrión del modo en vivo: inicia sesión por su propio portal. */
+  is_host: boolean;
   access_valid_from: string;
   access_valid_until: string;
   expires_at: string;

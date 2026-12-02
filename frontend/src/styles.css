@@ -81,6 +81,11 @@ td { border-top: 1px solid #e2e8f0; padding: .85rem .75rem; font-size: .875rem; 
   --animate-mascot-think: mascot-think 1.2s ease-in-out infinite;
   /* Isla actual del modo ruta: flota suavemente con la mascota encima. */
   --animate-island-float: island-float 3.5s ease-in-out infinite;
+  /* Podio de una sala en vivo: el escalón sube desde abajo y el nombre con sus puntos aparece sobre él. */
+  --animate-podium-rise: podium-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-podium-name: podium-name 0.7s ease-out 0.35s both;
+  @keyframes podium-rise { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+  @keyframes podium-name { from { transform: translateY(16px) scale(0.92); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes island-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
   @keyframes mascot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
   @keyframes mascot-happy {

@@ -89,7 +89,7 @@ function AcceptForm({ code, invitation, onInvalid }: { code: string; invitation:
         password: values.password,
         accepted_terms: values.accepted_terms,
       });
-      navigate("/estudiante/login?invitacion=aceptada", { replace: true });
+      navigate(`${invitation.is_host ? "/anfitrion" : "/estudiante"}/login?invitacion=aceptada`, { replace: true });
     } catch (reason) {
       const error = await normalizeError(reason);
       if (error.code === "invalid_invitation") return onInvalid();

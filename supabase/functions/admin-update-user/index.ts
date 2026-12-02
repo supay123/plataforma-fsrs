@@ -38,7 +38,7 @@ export default {
           .from(TABLES.profiles)
           .update(updates)
           .eq("id", userId)
-          .in("role", ["teacher", "student"])
+          .in("role", ["teacher", "student", "host"])
           .select(
             "id,college_id,role,user_code,full_name,is_active,access_valid_from,access_valid_until",
           )

@@ -221,8 +221,8 @@ en el borde. Los botones hijos llevan `shrink-0 whitespace-nowrap` y su propio
 
 ### Alert
 
-Aviso dentro de la página. `tone`: `"info"` (por defecto), `"success"` o
-`"error"`.
+Aviso dentro de la página. `tone`: `"info"` (por defecto), `"success"`,
+`"warning"` (advertencia, amarillo) o `"error"`.
 
 ### Badge
 
@@ -564,6 +564,49 @@ profesor. Los enlaces internos se arman con `lib/portal-paths.ts`
 - `useRankingSettings` (`use-ranking-visible.ts`): configuración del ranking de la institución del usuario; decide si
   `PortalLayout` muestra el ítem "Ranking".
 - `api.ts`: `getRankingSettings`, `saveRankingSettings`, `refreshRankingCache`, `getRankingPage` (Edge Function `ranking`).
+
+## Modo en vivo (`features/live/`)
+
+Salas en tiempo real al estilo Kahoot. El servidor decide el estado y Realtime solo avisa que algo pasó; los
+contratos de la API y los avisos están en `docs/Edge_Functions.md` (función `live-room`).
+
+- `api.ts`: llamadas y tipos de la función `live-room` (salas, estado, rankings guardados y configuración por colegio).
+- `realtime-core.ts`, `host-realtime.ts`, `student-realtime.ts`: conexión en vivo. `subscribeAsStudent` solo abre el
+  canal de la sala y **no puede nombrar el canal del anfitrión** (un canal rechazado retrasa hasta 5 s los avisos de
+  esa conexión). `subscribeAsHost` abre la sala (con su presencia) y su canal propio. Cada canal informa si se cae
+  (`ConnectionStatus`); al reconectar hay que volver a pedir `GET /rooms/state`, porque los avisos perdidos no se reenvían.
+- `lobby-model.ts`: reductor puro del lobby (quién está dentro, quién tiene la conexión abierta y los avisos "se acaba
+  de conectar / se acaba de ir", sin repetirlos) y `lobbyLimit` (aviso de lag al **superar** el umbral y bloqueo al
+  **superar** el máximo).
+- `use-host-room.ts`: estado del servidor + avisos en vivo del anfitrión (lobby y conteo de respuestas), con refresco
+  de seguridad cada 20 s.
+- `room-queries.ts`: claves de las consultas y `refreshHostRoom`. **Toda acción que cambia el estado de la sala (empezar,
+  finalizar, siguiente pregunta) debe llamarlo**: refresca la sala actual (decide qué pantalla se ve) y el estado (trae
+  sus datos). Si solo se refresca la primera, la pantalla nueva arranca con el estado viejo y se queda cargando.
+- `quiz-model.ts`: lógica pura de la pregunta (fin del timer corregido con la hora del servidor, qué conteo mostrar, texto
+  del botón de finalizar, porcentajes).
+- `HostQuiz` (contenedor de la sala en marcha), `HostQuestionView` (pregunta abierta: conteo por alternativa, "todos
+  respondieron", cuenta regresiva), `HostResultsView` (respuesta correcta, explicación y los 5 primeros) y
+  `QuestionOptions` (las cuatro alternativas con su conteo). Con timer, `HostQuiz` cierra la pregunta solo al terminar
+  el tiempo y reintenta si el servidor aún no la da por vencida.
+- `podium-model.ts` (lógica pura: qué lugares existen, orden de revelado 3.º → 2.º → 1.º y tiempos) y `HostPodium`
+  (podio de los tres primeros y, debajo, el resto en orden descendente). Con `animate` revela por pasos y llama
+  `onDone` una vez al terminar; sin `animate` lo muestra todo de una vez (resultados guardados y recargas). Las
+  animaciones `animate-podium-rise` y `animate-podium-name` están en `styles.css`.
+- `HostFinishedView`: el podio animado y, **al terminar la animación**, avisa a los estudiantes de su puesto
+  (`reveal-final`; hasta entonces ven "calculando resultados") y recién entonces ofrece "Cerrar sala". Si el aviso falla
+  ofrece reintentar y no deja cerrar. Si ya se había avisado (el anfitrión recargó), no repite la animación.
+- `SavedRankingsList` y `SavedRankingDetail`: resultados finales guardados del anfitrión (lista y detalle con el podio sin
+  animar). `refreshHostRoom` también refresca esa lista.
+- `use-room-leave-guard.ts`: mientras la sala está en marcha (y, al terminar, hasta avisar a los estudiantes) reduce el menú (`usePortalFocus`), pide confirmación al salir
+  por el menú (`useLeaveWarning`) y muestra el aviso del navegador al recargar o cerrar la pestaña (ese aviso no admite
+  texto propio). La sala sigue viva en el servidor: el anfitrión puede volver desde Salas en vivo.
+- `TopicPicker`, `RoomSetupModal` (usa `ModalForm`; el formulario no desactiva la validación nativa, así que sus
+  campos numéricos no llevan `min` ni `max`: la validación es de `room-setup.ts`) y `HostLobby`.
+- `LiveSettings` y `settings-rules.ts`: pestaña "En vivo" del admin (por colegio).
+- WhatsApp: siempre `whatsappUrl(mensaje)` de `config/business.ts`, que sale de `BUSINESS.whatsapp`, para cambiar el
+  número en un solo lugar.
+- Páginas: `pages/host/HostRoomsPage.tsx` (portal `/anfitrion`).
 
 ## Utilidades (`lib/`)
 
