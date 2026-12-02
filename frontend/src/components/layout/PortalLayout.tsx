@@ -3,6 +3,7 @@ import { BookOpen, Building2, GraduationCap, ListChecks, LogOut, Medal, Menu, Pa
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
+import { useLiveSettings } from "../../features/live/use-live-settings";
 import { useRankingSettings } from "../../features/ranking/use-ranking-visible";
 import { PlanExpiryBanner } from "../../features/payments/PlanExpiryBanner";
 import { preloadMascot } from "../../features/sessions/preload-mascot";
@@ -97,8 +98,11 @@ export function PortalLayout({ role }: { role: AppRole }) {
     leave(() => navigate(to));
   };
 
+  // "En vivo" solo aparece al estudiante si su institución activó el modo en vivo.
+  const live = useLiveSettings(role === "student");
+  const liveItem: NavItem[] = role === "student" && live.data?.enabled ? [{ to: "/estudiante/en-vivo", label: "En vivo", icon: Radio }] : [];
   const rankingItem: NavItem[] = ranking.data?.visible ? [{ to: rankingPath[role], label: "Ranking", icon: Medal }] : [];
-  const sections: NavItem[] = [...links[role], ...rankingItem, { to: settingsPath[role], label: "Configuración", icon: Settings }];
+  const sections: NavItem[] = [...links[role], ...liveItem, ...rankingItem, { to: settingsPath[role], label: "Configuración", icon: Settings }];
   // Una sección está activa en su ruta, salvo que otra sección más específica (p. ej. Modo ruta o
   // Configuración dentro de "/estudiante", la raíz de Mi aprendizaje) también coincida: entonces solo se marca esa.
   const isActive = (item: NavItem, active: boolean) => active && !sections.some((other) => other.to !== item.to && other.to.startsWith(`${item.to}/`) && pathname.startsWith(other.to));

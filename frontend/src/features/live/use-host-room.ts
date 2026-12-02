@@ -6,7 +6,7 @@ import { subscribeAsHost } from "./host-realtime";
 import { emptyLobby, lobbyReducer } from "./lobby-model";
 import { pickAnswerCounts } from "./quiz-model";
 import type { ConnectionStatus } from "./realtime-core";
-import { hostRoomQueryKey } from "./room-queries";
+import { roomStateQueryKey } from "./room-queries";
 
 // Red de seguridad: los avisos perdidos no se reenvían, así que el estado se pide de nuevo de vez en cuando.
 const SAFETY_REFRESH_MILLISECONDS = 20_000;
@@ -18,7 +18,7 @@ const SAFETY_REFRESH_MILLISECONDS = 20_000;
 export function useHostRoom(roomId: string, hostId: string) {
   const queryClient = useQueryClient();
   const state = useQuery({
-    queryKey: hostRoomQueryKey(roomId),
+    queryKey: roomStateQueryKey(roomId),
     queryFn: async () => (await getRoomState(roomId)) as HostRoomState,
     refetchInterval: SAFETY_REFRESH_MILLISECONDS,
   });
@@ -41,7 +41,7 @@ export function useHostRoom(roomId: string, hostId: string) {
     },
     onStatusChange: (next) => {
       setStatus(next);
-      if (next === "connected" && wasDisconnected.current) void queryClient.invalidateQueries({ queryKey: hostRoomQueryKey(roomId) });
+      if (next === "connected" && wasDisconnected.current) void queryClient.invalidateQueries({ queryKey: roomStateQueryKey(roomId) });
       wasDisconnected.current = next === "disconnected";
     },
   }), [roomId, hostId, queryClient]);

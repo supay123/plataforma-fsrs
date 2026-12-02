@@ -608,6 +608,29 @@ contratos de la API y los avisos están en `docs/Edge_Functions.md` (función `l
   número en un solo lugar.
 - Páginas: `pages/host/HostRoomsPage.tsx` (portal `/anfitrion`).
 
+Sección del estudiante (`/estudiante/en-vivo`, `pages/student/LivePage.tsx`; el menú muestra "En vivo" solo si la
+institución activó el modo, con `use-live-settings.ts`):
+
+- `live-code.ts`: da forma al código mientras se escribe (mayúsculas, guion solo tras la tercera, máximo 3 + 4) y valida
+  que esté completo. `JoinRoomForm` es el campo y el botón "Conectar"; los errores de entrada (código inexistente,
+  sala ya empezada, otro grupo, ya está en otra sala) salen en un modal informativo.
+- `ResumeRoomCard`: si el estudiante ya está en una sala al llegar (recargó o volvió desde otra sección) elige entre
+  "Volver a la sala" y "Salir definitivamente". Quien entra con el código en esa misma visita pasa directo.
+- `student-room-model.ts`: reductor puro del estado de la sala del estudiante y `studentView` (lobby, pregunta, espera,
+  resultado, calculando, final, cerrada). **Una sala solo avanza**: una respuesta vieja del servidor o un aviso repetido
+  nunca hacen retroceder la pantalla ni borran la respuesta ya enviada. `use-student-room.ts` lo une a Realtime y solo
+  abre el canal de la sala (`student-realtime.ts`).
+- `StudentRoom` (contenedor), `StudentQuestionView` (alternativas y cuenta regresiva; al elegir una ya no se cambia) y
+  `StudentRoomViews` (espera, "ya respondiste", resultado, puesto final y sala cerrada). Cada una lleva la mascota con su
+  mensaje; el resultado nunca dice cuántos estudiantes hay, solo su puesto.
+- `LiveTip` + `live-tips.ts` + `use-rotating-tip.ts`: consejos que rotan (sin repetir hasta agotarlos) en las esperas.
+  Insisten en responder rápido y bien y deben seguir siendo ciertos con las reglas de puntos.
+- Si el anfitrión pierde la conexión, un modal sin cierre ("La sala se cerró inesperadamente") ofrece salir y desaparece
+  solo si vuelve. El aviso al salir o recargar usa `useRoomLeaveGuard(active, STUDENT_LEAVE_WARNING)`.
+- **No uses `emphasized` de `MascotAdvice` con la mascota 3D**: escala el contenedor con CSS y el lienzo mide su tamaño ya
+  escalado (`getBoundingClientRect`), así que se dibuja demasiado grande y el contenedor recorta la cabeza. Para una
+  mascota más grande aumenta `size`. (`CoursePage` todavía usa `emphasized` y tiene ese recorte.)
+
 ## Utilidades (`lib/`)
 
 | Utilidad | Archivo | Descripción |
