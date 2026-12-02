@@ -107,7 +107,7 @@ export async function acceptInvitation(
       email: invitation.email,
       password,
       email_confirm: true,
-      app_metadata: { role: "student" },
+      app_metadata: { role: invitation.is_host ? "host" : "student" },
     });
   if (createError || !created.user) {
     throw new AppError(

@@ -11,6 +11,7 @@ export interface ValidInvitation {
   college_name: string | null;
   teacher_id: string | null;
   teacher_name: string | null;
+  is_host: boolean;
   access_valid_from: string;
   access_valid_until: string;
   expires_at: string;
@@ -26,7 +27,7 @@ export async function findValidInvitation(
   const { data, error } = await context.supabaseAdmin
     .from(TABLES.studentInvitations)
     .select(
-      "id,email,college_id,teacher_id,access_valid_from,access_valid_until,expires_at,invited_by,college:colleges(name),teacher:profiles!student_invitations_teacher_id_fkey(full_name)",
+      "id,email,college_id,teacher_id,is_host,access_valid_from,access_valid_until,expires_at,invited_by,college:colleges(name),teacher:profiles!student_invitations_teacher_id_fkey(full_name)",
     )
     .eq("code_hash", await hashLinkCode(code))
     .gt("expires_at", new Date().toISOString())

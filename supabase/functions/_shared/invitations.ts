@@ -31,7 +31,7 @@ export const INVITATION_TTL_DAYS = 7;
 export const INVITATION_PATH = "/estudiante/invitacion";
 
 const INVITATION_COLUMNS =
-  "id,email,college_id,teacher_id,access_valid_from,access_valid_until,expires_at,created_at,college:colleges(name),teacher:profiles!student_invitations_teacher_id_fkey(full_name)";
+  "id,email,college_id,teacher_id,is_host,access_valid_from,access_valid_until,expires_at,created_at,college:colleges(name),teacher:profiles!student_invitations_teacher_id_fkey(full_name)";
 
 export interface InvitationInput {
   email: string;
@@ -39,6 +39,8 @@ export interface InvitationInput {
   teacher_id?: string | null;
   /** Solo para invitaciones antiguas creadas antes de elegir grupo. */
   college_id?: string | null;
+  /** La persona invitada será anfitrión del modo en vivo en lugar de estudiante. */
+  is_host?: boolean;
   access_valid_from: string;
   access_valid_until: string;
 }
@@ -50,6 +52,7 @@ export interface Invitation {
   college_name: string | null;
   teacher_id: string | null;
   teacher_name: string | null;
+  is_host: boolean;
   access_valid_from: string;
   access_valid_until: string;
   expires_at: string;
@@ -226,6 +229,7 @@ export async function createInvitation(
       email: input.email,
       teacher_id: group.teacher_id,
       college_id: group.college_id,
+      is_host: input.is_host ?? false,
       access_valid_from: input.access_valid_from,
       access_valid_until: input.access_valid_until,
       code_hash: await hashLinkCode(code),

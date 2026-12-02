@@ -57,6 +57,7 @@ pnpm exec supabase gen types --local --schema public \
 | `route-mode` | Admin, teacher, student | Route mode (route courses, each with topics and lessons unlocked in order with >= 80% score; route courses are independent of the `courses` of "Mi aprendizaje"). Management by admin or the owning teacher: `POST /route-mode/courses` (`name`, `description?`, `teacher_id` required only for admin; `409 route_course_name_taken` for a repeated name of the same teacher), `PUT /route-mode/courses?id=`, `DELETE /route-mode/courses?id=` (deletes its topics and lessons), `GET /route-mode/courses[?teacher_id=][&page=1]` (10 per page; answers `courses`, `page`, `page_size`, `total`, `total_pages`), `POST /route-mode/topics` (`route_course_id`, `name`, `description?`), `PUT /route-mode/topics?id=` , `DELETE /route-mode/topics?id=`, `POST /route-mode/lessons` (`topic_id`, `title`: creates the lesson with no content, not ready), `PUT /route-mode/lessons?id=` (`title`: rename), `PUT /route-mode/lessons/content?id=` (`lesson`: `text`, `questions_to_show` and a bank of 1-100 `questions` with `statement`, `option_a`-`option_d`, `correct_option`, optional `explanation`; `questions_to_show` cannot exceed the bank size; questions are upserted by position so awarded xp is kept, extra trailing ones are deleted; marks the lesson ready), `DELETE /route-mode/lessons?id=`. Reads, each role sees its own: `GET /route-mode/topics[?route_course_id=][&teacher_id=]` and `GET /route-mode/lessons?topic_id=` (students get only ready lessons with `status` `locked`/`available`/`completed` and `best_percent`) and `GET /route-mode/lessons/content?id=` (text and questions; managers get the whole bank; students get it only if the lesson is unlocked, receive `questions_to_show` questions drawn at random from the bank on every request, and never receive `correct_option` or `explanation` in the clear: they come in the AES-GCM `answer_key` (same format as `practice-session`) so the browser grades each question instantly; `403 lesson_locked` otherwise). Student: `GET /route-mode/progress` (`courses` of the route of the teachers the student is enrolled with, plus `topics` with their `route_course_id`, lessons and unlocks; the unlock row is per route course) and `POST /route-mode/attempts` (`lesson_id`, `answers` of `question_id` + `selected_option`; exactly `questions_to_show` distinct questions of the lesson, scored over that count): the backend grades with the database key, stores the attempt, awards xp only for questions answered correctly for the first time (`route_question_xp_awards`, `xp_per_correct` of the college, no streak bonus, no medal stars) and answers with `correct_count`, `score_percent`, `passed`, `xp`, `next_lesson_id`; `403 lesson_locked` if the previous lesson is not passed. Route questions are separate from `questions` and never feed FSRS. |
 | `achievements` | Student | "Mis logros". `GET /streak` returns the day streak (days active in a row up to today; still alive if only today is missing), best streak and recent active days. `GET /last-grades` returns the grade of the last completed normal-mode session. Medal and level reuse `GET /medals/me` and `GET /practice-session/xp-rules`. |
 | `ranking` | Admin, teacher and student (see routes) | Ranking by college and group (teacher). `GET /settings` returns the college ranking configuration (admin passes `?college_id=`; teacher and student get their own; defaults to disabled when there is no row). `PUT /settings` (admin) updates or creates it. `PUT /cache` (student, teacher) creates or replaces the caller cache for one ranking type. `GET /cache` (student, teacher) reads a page of the caller cache. The settings row is created by a database trigger, so there is no create endpoint. |
+| `live-room` | Admin, host and student (see routes) | Live mode (Kahoot-style rooms). `GET/PUT /settings` read and update the college configuration (admin writes; host and student read their own). Host: `GET /topics`, `POST /rooms`, `POST /rooms/start`, `/rooms/close-question`, `/rooms/next-question`, `/rooms/reveal-final`, `/rooms/close`, `GET /rankings` and `/rankings/entries`. Student: `POST /rooms/join`, `/rooms/leave`, `/rooms/answer`. Host and student: `GET /rooms/current` and `/rooms/state`. Live events go out through private Realtime channels. |
 | `get-session-review` | Student, teacher, admin | Returns the completed result and detailed answers. Students see only their own sessions; teachers see only their courses. |
 | `export-data` | Teacher, admin | Streams a paginated UTF-8 CSV. Teachers are restricted to their own data; admins may filter across the platform. |
 | `complaints` | Public | `POST /complaints/sheets` receives a Libro de Reclamaciones sheet, numbers it from `private.complaint_sheet_number_seq`, renders the official sheet as a PDF (jsPDF) and emails it with the evidence through Gmail to the business, with a copy to the consumer. At most 2 numbered sheets per IP per day (Lima time); only the IP hash and sheet number are kept, for one day. Complaints themselves are never stored. |
@@ -132,6 +133,61 @@ pnpm exec supabase gen types --local --schema public \
     `grade` is `correct_count / total_questions * 20` rounded to 2 decimals; `stars_delta` is the
     change actually applied (after the floor at 0). Repeating the call returns the same result.
     Medal codes: `postulante_1..3`, `pre_universitario_1..3`, `candidato_1..3`, `pre_ingresante_1..3`, `ingresante`.
+- `live-room` (all responses are JSON). Live-mode configuration per college.
+  - `GET /live-room/settings[?college_id=]` (admin, host, student) responds `{ college_id, enabled,
+    lag_warning_students, max_students, max_points, min_points, seconds_to_min_points }`. The admin passes
+    `?college_id=`; host and student get their own college. Without a row it responds the defaults (disabled, 30, 60,
+    1000, 100, 120).
+  - `PUT /live-room/settings` (admin): `{ college_id, enabled?, lag_warning_students?, max_students?, max_points?,
+    min_points?, seconds_to_min_points? }`. Fields that are not sent keep their saved value. Points are multiples of
+    10, `max_points > min_points` and `max_students >= lag_warning_students` (`400 validation_error` otherwise);
+    `404 college_not_found`. Responds the saved configuration.
+  - Rooms (host unless noted). Errors come as `{ error: { code, message, details? } }`. Codes shared by several
+    routes: `404 room_not_found` (also when the room belongs to another host), `409 invalid_state` (the room is not in
+    a state that allows the action), `403 forbidden` (role not allowed).
+  - `GET /live-room/topics` (host): `{ topics: [{ course_id, course_name, topic_id, topic_name, question_count }] }`,
+    only active topics of the active courses of the host's teacher that have active questions.
+  - `POST /live-room/rooms`: `{ topic_id, question_count?, timer_seconds? }`. Without `question_count` it is 10 (or
+    all the topic has); without `timer_seconds`, no time limit (5 to 3600 otherwise). Draws the questions at random,
+    generates the code and copies the college settings. Responds `201 { room }`. `403 live_disabled` (the college
+    has live mode off; running rooms are unaffected), `409 host_without_group`, `409 host_has_active_room`
+    (resume it with `GET /rooms/current`), `404 topic_not_available`, `409 not_enough_questions`.
+  - `GET /live-room/rooms/current` (host, student): `{ room }` of the room the user directs or is inside (a finished
+    room counts until the host closes it), or `{ room: null }`.
+  - `GET /live-room/rooms/state?room_id=` (host, student): everything needed to repaint after a reload. Host:
+    `players`, `question`, `answer_counts`, and once the question is closed `correct_option`, `explanation`,
+    `ranking_top` (5) or, when finished, `final_ranking`. Student: `question` (never with the correct option),
+    `my_answer`, `result` while in results (`is_correct`, `points_earned`, `total_points`, `position`; no total of
+    students) and `final` only after the host revealed the podium. `server_now` lets clients correct their clock.
+  - `POST /live-room/rooms/join` (student): `{ code }` (any case, dash optional). Only students actively enrolled with
+    the host's teacher; only before the start, except for someone already inside. Responds `{ room, rejoined }`.
+    `400 invalid_room_code`, `404 room_not_found`, `409 room_started`, `403 not_in_group`,
+    `409 already_in_other_room`.
+  - `POST /live-room/rooms/leave` (student): `{ room_id }`. Before the start the student disappears from the list;
+    after, their points stay in the final ranking. Repeating it has no effect.
+  - `POST /live-room/rooms/start`: `{ room_id }`. `409 no_players`, `409 too_many_students` (more students than
+    `max_students`; `details.max_students`). Opens question 1.
+  - `POST /live-room/rooms/answer` (student): `{ room_id, position, selected_option }`. Only the first answer counts and
+    it does not reveal whether it was right. The host gets one `answer_counts` notice per answer, emitted by the SQL function inside the same transaction, so the counts are exact and in order even with simultaneous answers. Time is measured with the server clock; with a timer, answers are
+    accepted up to 1.5 s after it ends. `409 question_closed`, `409 already_answered`, `403 not_in_room`.
+  - `POST /live-room/rooms/close-question`: `{ room_id }`. With a timer it can only be closed after it ends
+    (`409 timer_running`). Computes points, updates totals and notifies the room; on the last question it finishes
+    the room and saves the final ranking. If it fails halfway, repeat it. Responds `{ finished, position,
+    correct_option, explanation, answer_counts, ranking_top, final_ranking }`.
+  - `POST /live-room/rooms/next-question`: `{ room_id }`. Opens the next question; responds `{ room, question,
+    answer_counts, server_now }` (same as `start`).
+  - `POST /live-room/rooms/reveal-final`: `{ room_id }`. The host finished the podium animation: students receive
+    `final_revealed` with their points and position.
+  - `POST /live-room/rooms/close`: `{ room_id }`. Closes the room and notifies the students inside. Repeatable.
+  - `GET /live-room/rankings` and `GET /live-room/rankings/entries?id=`: the host's saved final rankings (latest 50)
+    and every student of one of them. Another host's ranking answers `404 ranking_not_found`.
+  - Realtime: private channels `live-room:<room_id>` (host and students inside; events `question_opened`,
+    `question_closed` with every player's result keyed by id, `room_finished`, `final_revealed`, `room_closed`) and
+    `live-room-host:<room_id>` (host only; `player_joined`, `player_left`, `answer_counts`). Clients subscribe with
+    `{ config: { private: true } }`; a student that subscribes to the host channel gets `CHANNEL_ERROR`.
+  - Points per answer (used by the rooms in later steps): only correct answers score; they fall in a straight line
+    from `max_points` to `min_points` over `min(timer, seconds_to_min_points)` seconds (without a timer, over
+    `seconds_to_min_points`) and stay at `min_points` afterwards, rounded to multiples of 10.
 - `ranking` (all responses are JSON). Types: `NIVEL`, `MEDALLAS`, `NOTA`. Group = students actively
   enrolled in the courses of the caller's teacher (a teacher sees their own students; a student with
   several teachers competes with all of their students), same college. Names are public as
@@ -329,7 +385,9 @@ pnpm exec supabase gen types --local --schema public \
   within that minute still answers `200`). Responds `200 { status: "requested" }`,
   `404 email_not_found` if no student account uses the email, or
   `403 account_inactive` if the account is deactivated.
-- `POST invitations`: `email`, `access_valid_from`, `access_valid_until`
+- `POST invitations`: `email`, `access_valid_from`, `access_valid_until`, optional `is_host` (boolean, default `false`;
+  `true` invites a live-mode host instead of a student: same link and form, but the account is created with role `host`,
+  its group is stored in `live_hosts` and it is not enrolled in courses)
   (the end cannot be in the past) and an optional `teacher_id` (group), which
   must be one of the groups listed by `GET public/teachers`; otherwise
   `400 invalid_teacher`. The college is always derived from the group. Without a group, the student

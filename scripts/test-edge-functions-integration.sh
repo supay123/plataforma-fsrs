@@ -72,6 +72,7 @@ function_names=(
   invitations
   student-invitation
   complaints
+  live-room
 )
 
 for function_name in "${function_names[@]}"; do
@@ -102,4 +103,5 @@ RUN_INTEGRATION_TESTS=true deno test \
   --allow-env \
   --allow-net=127.0.0.1,localhost \
   --config supabase/functions/deno.json \
-  supabase/functions/tests/edge-functions.integration.test.ts
+  supabase/functions/tests/edge-functions.integration.test.ts \
+  supabase/functions/tests/live-room.integration.test.ts
