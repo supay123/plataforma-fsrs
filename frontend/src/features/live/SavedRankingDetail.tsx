@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card } from "../../components/ui";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -11,7 +12,7 @@ export function SavedRankingDetail({ rankingId, onBack }: { rankingId: string; o
   const detail = useQuery({ queryKey: savedRankingQueryKey(rankingId), queryFn: () => getSavedRanking(rankingId) });
 
   return <div className="grid gap-6">
-    <div><Button type="button" variant="ghost" onClick={onBack}>Volver</Button></div>
+    <div><Button type="button" variant="ghost" onClick={onBack}><ChevronLeft aria-hidden="true" className="h-4 w-4" />Volver</Button></div>
     {detail.isLoading ? <div role="status" aria-busy="true" aria-label="Cargando el resultado"><Skeleton height={320} rounded="2xl" /></div>
       : detail.error ? <Alert tone="error">{detail.error.message}</Alert>
         : detail.data && <Card>

@@ -2,37 +2,50 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ModalProvider } from "../../components/ui/modal";
+import { ToastProvider } from "../../components/ui/toast";
 import type { SavedRanking } from "./api";
 import { SavedRankingDetail } from "./SavedRankingDetail";
 import { SavedRankingsList } from "./SavedRankingsList";
 
-const mocks = vi.hoisted(() => ({ listSavedRankings: vi.fn(), getSavedRanking: vi.fn() }));
-vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), listSavedRankings: mocks.listSavedRankings, getSavedRanking: mocks.getSavedRanking }));
+const mocks = vi.hoisted(() => ({ listSavedRankings: vi.fn(), getSavedRanking: vi.fn(), deleteSavedRanking: vi.fn() }));
+vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), listSavedRankings: mocks.listSavedRankings, getSavedRanking: mocks.getSavedRanking, deleteSavedRanking: mocks.deleteSavedRanking }));
 
 const saved: SavedRanking = { id: "r1", room_code: "AS3-KJ34", topic_name: "Fracciones", question_count: 10, timer_seconds: null, player_count: 3, created_at: "2026-12-02T15:00:00Z" };
-const wrap = (ui: React.ReactNode) => { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>); };
+const wrap = (ui: React.ReactNode) => { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); render(<QueryClientProvider client={client}><ToastProvider><ModalProvider>{ui}</ModalProvider></ToastProvider></QueryClientProvider>); };
 
 describe("SavedRankingsList", () => {
   afterEach(cleanup);
-  beforeEach(() => { mocks.listSavedRankings.mockReset(); mocks.getSavedRanking.mockReset(); });
+  beforeEach(() => { mocks.listSavedRankings.mockReset(); mocks.getSavedRanking.mockReset(); mocks.deleteSavedRanking.mockReset(); });
 
   it("lista los resultados anteriores y abre el elegido", async () => {
     const user = userEvent.setup();
     mocks.listSavedRankings.mockResolvedValue([saved, { ...saved, id: "r2", topic_name: "Álgebra", player_count: 1, question_count: 1 }]);
     const onOpen = vi.fn();
     wrap(<SavedRankingsList onOpen={onOpen} />);
-    expect(await screen.findByRole("heading", { name: "Resultados anteriores" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Resultados anteriores" })).toBeInTheDocument();
     expect(screen.getByText(/3 estudiantes · 10 preguntas/)).toBeInTheDocument();
     expect(screen.getByText(/1 estudiante · 1 pregunta$/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Álgebra/ }));
+    await user.click(screen.getByRole("button", { name: /^Álgebra/ }));
     expect(onOpen).toHaveBeenCalledWith("r2");
   });
 
-  it("sin resultados no muestra nada", async () => {
+  it("elimina un resultado solo tras confirmar en el modal", async () => {
+    const user = userEvent.setup();
+    mocks.listSavedRankings.mockResolvedValue([saved]);
+    mocks.deleteSavedRanking.mockResolvedValue({ status: "deleted" });
+    wrap(<SavedRankingsList onOpen={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Eliminar resultado de Fracciones" }));
+    expect(mocks.deleteSavedRanking).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+    await vi.waitFor(() => expect(mocks.deleteSavedRanking).toHaveBeenCalledWith("r1"));
+  });
+
+  it("sin resultados muestra un mensaje", async () => {
     mocks.listSavedRankings.mockResolvedValue([]);
     wrap(<SavedRankingsList onOpen={vi.fn()} />);
     await vi.waitFor(() => expect(mocks.listSavedRankings).toHaveBeenCalled());
-    expect(screen.queryByRole("heading", { name: "Resultados anteriores" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Aún no tienes resultados guardados.")).toBeInTheDocument();
   });
 
   it("muestra un esqueleto mientras carga", () => {

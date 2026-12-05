@@ -270,7 +270,7 @@ cada una crea su propio contexto WebGL). El menú lateral cuenta como una y sigu
 
 Reutilizables para colocar la mascota (`features/mascot/`):
 
-- `MascotAdvice`: cabeza + globo de texto (`tone`: `neutral`, `warning`, `success`; `event`
+- `MascotAdvice` (con `bare`: sin globo, mensaje centrado debajo; lo usan las pantallas del estudiante en vivo): cabeza + globo de texto (`tone`: `neutral`, `warning`, `success`; `event`
   y `eventKey` para reaccionar; `gaze` para que mire hacia un lado; `actions` para botones).
   El globo mide lo que ocupa su texto, con una colita hacia la boca; la mascota mueve la boca
   al aparecer y cada vez que cambia el mensaje (`speaking` en `PracticeMascot`). `emphasized`
@@ -593,16 +593,29 @@ contratos de la API y los avisos están en `docs/Edge_Functions.md` (función `l
   (podio de los tres primeros y, debajo, el resto en orden descendente). Con `animate` revela por pasos y llama
   `onDone` una vez al terminar; sin `animate` lo muestra todo de una vez (resultados guardados y recargas). Las
   animaciones `animate-podium-rise` y `animate-podium-name` están en `styles.css`.
+- `HostRoomShell`: la sala del anfitrión a pantalla completa (cubre el menú del portal): encabezado con conectados, logo,
+  interruptor de tema, `FullscreenButton` (pantalla completa del dispositivo) y salir; debajo, a la izquierda
+  `leftAction` (cerrar la sala) y a la derecha `rightAction` (lo que hace avanzar). Lo usan el lobby, la pantalla de carga,
+  las preguntas, los resultados y el final.
+- `HostLoadingScreen`: mascota y barra sin mensaje. Al pulsar «Empezar» la barra llega siempre al 50 % y el resto lo
+  llenan las respuestas del servidor (empezar, estado de la sala, sala actual).
+- Cada pregunta se muestra sola `QUESTION_INTRO_SECONDS` (5) s, con `QuestionIntroBar`, antes de las alternativas; al
+  estudiante se le muestran «Preparado / En sus marchas / Listo / Vamos». El servidor guarda `question_started_at` 5 s en
+  el futuro (migración `live_question_intro`), así que el timer y los puntos no pierden esos segundos.
+- `QuestionOptions`: en pregunta abierta solo las alternativas; al cerrarla, cuántos eligió cada una con barra animada
+  (la más elegida llena la barra). `HostResultsView`: primero las respuestas (la explicación va en un modal con «Ver
+  explicación») y, con «Siguiente», `HostRankingView`: podio + resto en `FadingList` (se difuminan abajo y se aclaran al
+  hacer scroll) y ▲ animado para quien subió de puesto.
 - `HostFinishedView`: el podio animado y, **al terminar la animación**, avisa a los estudiantes de su puesto
   (`reveal-final`; hasta entonces ven "calculando resultados") y recién entonces ofrece "Cerrar sala". Si el aviso falla
   ofrece reintentar y no deja cerrar. Si ya se había avisado (el anfitrión recargó), no repite la animación.
 - `SavedRankingsList` y `SavedRankingDetail`: resultados finales guardados del anfitrión (lista y detalle con el podio sin
-  animar). `refreshHostRoom` también refresca esa lista.
+  animar), en la página «Historial» del anfitrión (`/anfitrion/historial`). `refreshHostRoom` también refresca esa lista.
 - `use-room-leave-guard.ts`: mientras la sala está en marcha (y, al terminar, hasta avisar a los estudiantes) reduce el menú (`usePortalFocus`), pide confirmación al salir
   por el menú (`useLeaveWarning`) y muestra el aviso del navegador al recargar o cerrar la pestaña (ese aviso no admite
-  texto propio). La sala sigue viva en el servidor: el anfitrión puede volver desde Salas en vivo.
+  texto propio). La sala sigue viva en el servidor: el anfitrión puede volver desde «Crear la sala».
 - `TopicPicker`, `RoomSetupModal` (usa `ModalForm`; el formulario no desactiva la validación nativa, así que sus
-  campos numéricos no llevan `min` ni `max`: la validación es de `room-setup.ts`) y `HostLobby`.
+  campos numéricos no llevan `min` ni `max`: la validación es de `room-setup.ts`) y `HostLobby` (el lobby, que se abre en su propia pestaña `/anfitrion/sala` al pulsar «Crear sala»: pantalla completa con el código copiable, «Esperando participantes» y un tachito para quitar a cada estudiante).
 - `LiveSettings` y `settings-rules.ts`: pestaña "En vivo" del admin (por colegio).
 - WhatsApp: siempre `whatsappUrl(mensaje)` de `config/business.ts`, que sale de `BUSINESS.whatsapp`, para cambiar el
   número en un solo lugar.

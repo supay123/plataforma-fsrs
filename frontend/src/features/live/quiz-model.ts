@@ -31,5 +31,31 @@ export function pickAnswerCounts(fromServer: AnswerCounts | null, live: AnswerCo
 
 export const allAnswered = (counts: AnswerCounts | null) => counts !== null && counts.total_players > 0 && counts.answered >= counts.total_players;
 
-/** Porcentaje (0–100) de quienes respondieron cada alternativa, sobre el total de estudiantes. */
-export const optionShare = (count: number, totalPlayers: number) => (totalPlayers > 0 ? Math.min(100, Math.round((count / totalPlayers) * 100)) : 0);
+/** Largo (0–100) de la barra de una alternativa: la más elegida llena la barra y las demás son proporcionales a ella. */
+export function optionShare(count: number, counts: AnswerCounts | null): number {
+  const most = counts ? Math.max(...Object.values(counts.counts)) : 0;
+  return most > 0 ? Math.round((count / most) * 100) : 0;
+}
+
+/** Segundos que la pregunta se muestra sola antes de las alternativas; debe coincidir con la migración `live_question_intro`. */
+export const QUESTION_INTRO_SECONDS = 5;
+export const INTRO_MESSAGES = ["Preparado", "En sus marchas", "Listo", "Vamos"] as const;
+
+/**
+ * Cuándo empieza la pregunta (terminan los segundos en que se muestra sola), en la hora de este navegador.
+ * El servidor guarda ese momento como inicio de la pregunta, así que el timer y los puntos cuentan desde ahí.
+ */
+export function questionStartsAt(startedAt: string | null, serverNow: string, receivedAt: number): number | null {
+  if (!startedAt) return null;
+  return Date.parse(startedAt) - (Date.parse(serverNow) - receivedAt);
+}
+
+/** El mensaje de la cuenta previa que toca a esta altura de los segundos iniciales. */
+export function introMessage(startsAt: number, now: number): string {
+  const elapsed = QUESTION_INTRO_SECONDS * 1000 - (startsAt - now);
+  const index = Math.floor((elapsed / (QUESTION_INTRO_SECONDS * 1000)) * INTRO_MESSAGES.length);
+  return INTRO_MESSAGES[Math.min(Math.max(index, 0), INTRO_MESSAGES.length - 1)]!;
+}
+
+/** Posiciones que subió alguien en esta pregunta (0 si bajó o se quedó igual). */
+export const placesClimbed = (row: { position: number; previous_position: number }) => Math.max(0, row.previous_position - row.position);

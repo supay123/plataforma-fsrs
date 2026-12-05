@@ -1,11 +1,25 @@
 import clsx from "clsx";
+import { useEffect, useState } from "react";
 import { MathText } from "../../lib/math";
 import { ANSWER_OPTIONS, type AnswerCounts, type AnswerOption, type LiveQuestion } from "./api";
 import { optionShare } from "./quiz-model";
 
+/** Barra que se llena desde cero al aparecer. */
+function GrowingBar({ percent, correct }: { percent: number; correct: boolean }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(percent));
+    return () => cancelAnimationFrame(frame);
+  }, [percent]);
+  return <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken">
+    <div className={clsx("h-full rounded-full transition-[width] duration-1000 ease-out", correct ? "bg-success" : "bg-primary")} style={{ width: `${shown}%` }} />
+  </div>;
+}
+
 /**
- * Las cuatro alternativas con cuántos estudiantes eligió cada una. Con `correctOption`
- * (pregunta ya cerrada) resalta la correcta y atenúa las demás.
+ * Las cuatro alternativas. Mientras la pregunta está abierta solo se ven las alternativas; con `correctOption`
+ * (pregunta ya cerrada) se resalta la correcta, se atenúan las demás y se muestra cuántos eligió cada una con
+ * una barra animada: la más elegida llena la barra y las demás son proporcionales a ella.
  */
 export function QuestionOptions({ question, counts, correctOption }: { question: LiveQuestion; counts: AnswerCounts | null; correctOption?: AnswerOption }) {
   return <ul className="grid gap-3">
@@ -17,11 +31,9 @@ export function QuestionOptions({ question, counts, correctOption }: { question:
           <span aria-hidden className={clsx("grid h-9 w-9 shrink-0 place-items-center rounded-xl border-2 font-bold", isCorrect ? "border-success text-success-text" : "border-line-strong text-fg-muted")}>{option}</span>
           <span className="min-w-0 flex-1 break-words"><MathText>{question.options[option]}</MathText></span>
           {isCorrect && <span className="text-sm font-semibold text-success-text">Correcta</span>}
-          <span className="type-display shrink-0 text-xl" aria-label={`${count} ${count === 1 ? "estudiante eligió" : "estudiantes eligieron"} la ${option}`}>{count}</span>
+          {correctOption && <span className="type-display shrink-0 text-xl" aria-label={`${count} ${count === 1 ? "estudiante eligió" : "estudiantes eligieron"} la ${option}`}>{count}</span>}
         </div>
-        <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken">
-          <div className={clsx("h-full rounded-full transition-[width] duration-300", isCorrect ? "bg-success" : "bg-primary")} style={{ width: `${optionShare(count, counts?.total_players ?? 0)}%` }} />
-        </div>
+        {correctOption && <GrowingBar percent={optionShare(count, counts)} correct={isCorrect} />}
       </li>;
     })}
   </ul>;

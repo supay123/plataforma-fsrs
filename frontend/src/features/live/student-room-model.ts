@@ -19,11 +19,13 @@ export interface StudentRoomModel {
   final: { points: number; position: number } | null;
   /** El anfitrión perdió la conexión (cerró la pestaña o se cayó). */
   hostAway: boolean;
+  /** El anfitrión lo sacó de la sala antes de empezar. */
+  removed: boolean;
 }
 
 export const initialStudentRoom: StudentRoomModel = {
   loaded: false, status: "lobby", position: 0, questionCount: 0, timerSeconds: null, startedAt: null, serverNow: null, clockReceivedAt: 0,
-  question: null, myAnswer: null, result: null, final: null, hostAway: false,
+  question: null, myAnswer: null, result: null, final: null, hostAway: false, removed: false,
 };
 
 export type StudentRoomAction =
@@ -84,15 +86,17 @@ export function studentRoomReducer(model: StudentRoomModel, action: StudentRoomA
     case "room_finished": return model.status === "closed" ? model : { ...model, loaded: true, status: "finished" };
     case "final_revealed": return model.status === "closed" ? model : { ...model, loaded: true, status: "finished", final: event.payload.results[playerId] ?? null };
     case "room_closed": return { ...model, loaded: true, status: "closed" };
+    case "player_removed": return event.payload.player_id === playerId ? { ...model, loaded: true, removed: true } : model;
     case "presence_leave": return event.role === "host" ? { ...model, hostAway: true } : model;
     case "presence_join": return event.role === "host" ? { ...model, hostAway: false } : model;
   }
 }
 
-export type StudentView = "loading" | "lobby" | "question" | "waiting" | "result" | "calculating" | "final" | "closed";
+export type StudentView = "loading" | "lobby" | "question" | "waiting" | "result" | "calculating" | "final" | "closed" | "removed";
 
 /** Qué pantalla corresponde: el estudiante ya respondió → espera; la pregunta cerró → su resultado; terminó → espera el podio. */
 export function studentView(model: StudentRoomModel): StudentView {
+  if (model.removed) return "removed";
   if (!model.loaded) return "loading";
   switch (model.status) {
     case "lobby": return "lobby";
@@ -105,7 +109,7 @@ export function studentView(model: StudentRoomModel): StudentView {
 }
 
 /** Mientras la sala sigue en marcha, salir o recargar avisa; ya con su puesto final o cerrada, no. */
-export const leaveGuardActive = (model: StudentRoomModel) => model.loaded && model.status !== "closed" && !(model.status === "finished" && model.final);
+export const leaveGuardActive = (model: StudentRoomModel) => model.loaded && !model.removed && model.status !== "closed" && !(model.status === "finished" && model.final);
 
 /** "La sala se cerró inesperadamente": el anfitrión se fue y la sala no terminó ni se cerró a propósito. */
-export const showHostAway = (model: StudentRoomModel) => model.hostAway && model.status !== "closed" && !model.final;
+export const showHostAway = (model: StudentRoomModel) => model.hostAway && !model.removed && model.status !== "closed" && !model.final;

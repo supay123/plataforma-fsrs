@@ -9,8 +9,9 @@ import type { RoomSummary } from "./api";
 import { HostLobby } from "./HostLobby";
 import { emptyLobby, lobbyReducer, type LobbyState } from "./lobby-model";
 
-const mocks = vi.hoisted(() => ({ startRoom: vi.fn(), closeRoom: vi.fn(), useHostRoom: vi.fn() }));
-vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), startRoom: mocks.startRoom, closeRoom: mocks.closeRoom }));
+const mocks = vi.hoisted(() => ({ startRoom: vi.fn(), closeRoom: vi.fn(), removePlayer: vi.fn(), copyText: vi.fn(), useHostRoom: vi.fn() }));
+vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), startRoom: mocks.startRoom, closeRoom: mocks.closeRoom, removePlayer: mocks.removePlayer }));
+vi.mock("../../lib/clipboard", () => ({ copyText: mocks.copyText }));
 vi.mock("./use-host-room", () => ({ useHostRoom: mocks.useHostRoom }));
 
 const room: RoomSummary = {
@@ -37,33 +38,45 @@ describe("HostLobby", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.startRoom.mockResolvedValue({});
     mocks.closeRoom.mockResolvedValue({ status: "closed" });
+    mocks.removePlayer.mockResolvedValue({ status: "removed" });
+    mocks.copyText.mockResolvedValue(true);
   });
 
-  it("muestra el código, los conectados y los avisos de quién entró", () => {
+  it("muestra el código, los conectados y los estudiantes que entraron", () => {
     show(lobbyWith(["Juanito P. R.", "Ana L. M."]));
     expect(screen.getByText("AS3-KJ34")).toBeInTheDocument();
     expect(screen.getByLabelText("2 conectados")).toBeInTheDocument();
     expect(screen.getByText("Juanito P. R.")).toBeInTheDocument();
-    expect(screen.getByText("Ana L. M. se acaba de conectar")).toBeInTheDocument();
+    expect(screen.getByText("Ana L. M.")).toBeInTheDocument();
     expect(screen.getByText(/Fracciones · 10 preguntas · sin límite de tiempo/)).toBeInTheDocument();
   });
 
-  it("distingue a los conectados de los que están dentro de la sala sin conexión", () => {
-    show(lobbyWith(["Juanito P. R.", "Ana L. M."], 1));
-    expect(screen.getByLabelText("1 conectados")).toBeInTheDocument();
-    expect(screen.getByText("2 dentro de la sala")).toBeInTheDocument();
+  it("copia el código al hacer clic en él o en el ícono", async () => {
+    const user = userEvent.setup();
+    show(emptyLobby);
+    await user.click(screen.getByText("AS3-KJ34"));
+    await user.click(screen.getByRole("button", { name: "Copiar código" }));
+    expect(mocks.copyText).toHaveBeenCalledTimes(2);
+    expect(mocks.copyText).toHaveBeenCalledWith("AS3-KJ34");
+  });
+
+  it("quita a un estudiante con el tachito", async () => {
+    const user = userEvent.setup();
+    show(lobbyWith(["Juanito P. R.", "Ana L. M."]));
+    await user.click(screen.getByRole("button", { name: "Quitar a Ana L. M." }));
+    await waitFor(() => expect(mocks.removePlayer).toHaveBeenCalledWith("room-1", "p1"));
   });
 
   it("no deja empezar sin estudiantes", () => {
     show(emptyLobby);
-    expect(screen.getByRole("button", { name: "Empezar cuestionario" })).toBeDisabled();
-    expect(screen.getByText(/Esperando a que los estudiantes entren/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Empezar" })).toBeDisabled();
+    expect(screen.getByText("Esperando participantes")).toBeInTheDocument();
   });
 
   it("empieza el cuestionario", async () => {
     const user = userEvent.setup();
     show(lobbyWith(["Juanito P. R."]));
-    await user.click(screen.getByRole("button", { name: "Empezar cuestionario" }));
+    await user.click(screen.getByRole("button", { name: "Empezar" }));
     await waitFor(() => expect(mocks.startRoom).toHaveBeenCalledWith("room-1"));
   });
 
@@ -71,15 +84,37 @@ describe("HostLobby", () => {
     const user = userEvent.setup();
     show(lobbyWith(["Juanito P. R."]));
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    await user.click(screen.getByRole("button", { name: "Empezar cuestionario" }));
+    await user.click(screen.getByRole("button", { name: "Empezar" }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["live-current-room"] }));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["live-room-state", "room-1"] });
+  });
+
+  it("al empezar muestra la pantalla de carga sin mensajes y, si falla, vuelve al lobby", async () => {
+    const user = userEvent.setup();
+    mocks.startRoom.mockRejectedValue(new Error("falló"));
+    show(lobbyWith(["Juanito P. R."]));
+    await user.click(screen.getByRole("button", { name: "Empezar" }));
+    await waitFor(() => expect(screen.getByText("AS3-KJ34")).toBeInTheDocument());
+    mocks.startRoom.mockResolvedValue({});
+    await user.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Progreso de carga" })).toBeInTheDocument();
+  });
+
+  it("ofrece pantalla completa cuando el navegador la permite", async () => {
+    const user = userEvent.setup();
+    const request = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: request });
+    show(emptyLobby);
+    await user.click(screen.getByRole("button", { name: "Pantalla completa" }));
+    expect(request).toHaveBeenCalled();
+    delete (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen;
   });
 
   it("advierte del lag al superar el umbral pero deja empezar", () => {
     show(lobbyWith(["A", "B", "C"]));
     expect(screen.getByText(/Con más de 2 estudiantes en la sala es muy probable que haya retrasos/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Empezar cuestionario" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Empezar" })).toBeEnabled();
   });
 
   it("no advierte al igualar el umbral", () => {
@@ -92,7 +127,7 @@ describe("HostLobby", () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     show(lobbyWith(["A", "B", "C", "D", "E"]));
     expect(screen.getByText(/hay 5 estudiantes en la sala y el máximo es 4/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Empezar cuestionario" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Empezar" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Escribir por WhatsApp" }));
     const [url] = open.mock.calls[0]!;
     expect(String(url)).toContain(`https://wa.me/${BUSINESS.whatsapp}?text=`);

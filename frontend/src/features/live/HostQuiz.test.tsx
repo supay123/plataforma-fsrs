@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PortalModeContext, type PortalModeApi } from "../../components/layout/portal-mode";
@@ -24,7 +24,7 @@ const question = { position: 3, statement: "¿Cuánto es 1/2 + 1/2?", options: {
 function show(overrides: { room?: Partial<RoomSummary>; data?: Partial<HostRoomState>; counts?: AnswerCounts | null; loading?: boolean } = {}) {
   const room = { ...baseRoom, ...overrides.room };
   const data: HostRoomState | undefined = overrides.loading ? undefined : {
-    role: "host", server_now: new Date().toISOString(), room, players: [], question, answer_counts: counts(2), ranking_top: null, final_ranking: null, ...overrides.data,
+    role: "host", server_now: new Date().toISOString(), room, players: [], question, answer_counts: counts(2), ranking: null, final_ranking: null, ...overrides.data,
   };
   mocks.useHostRoom.mockReturnValue({ state: { data, dataUpdatedAt: Date.now() }, lobby: emptyLobby, status: "connected", counts: overrides.counts === undefined ? counts(2) : overrides.counts });
   const portal: PortalModeApi = { setFocus: vi.fn(), setLeaveWarning: vi.fn() };
@@ -43,13 +43,27 @@ describe("HostQuiz", () => {
   });
 
   describe("pregunta abierta", () => {
-    it("muestra la pregunta, las alternativas con cuántos eligió cada una y cuántos respondieron", () => {
+    it("muestra la pregunta, las alternativas sin conteos y cuántos respondieron", () => {
       show({ counts: counts(4) });
       expect(screen.getByText("Pregunta 3 de 10")).toBeInTheDocument();
       expect(screen.getByText(/¿Cuánto es/)).toBeInTheDocument();
-      expect(screen.getByLabelText("3 estudiantes eligieron la B")).toBeInTheDocument();
-      expect(screen.getByLabelText("1 estudiante eligió la A")).toBeInTheDocument();
+      expect(screen.getByText("Uno")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/estudiantes? eligi/)).not.toBeInTheDocument();
       expect(screen.getByText("4 de 5 respondieron")).toBeInTheDocument();
+    });
+
+    it("los primeros segundos muestra solo la pregunta, sin alternativas ni botón de finalizar", () => {
+      show({ room: { question_started_at: new Date(Date.now() + 4000).toISOString() } });
+      expect(screen.getByText(/¿Cuánto es/)).toBeInTheDocument();
+      expect(screen.queryByText("Uno")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Finalizar/ })).not.toBeInTheDocument();
+    });
+
+    it("el botón de finalizar y el de cerrar la sala van debajo del encabezado", () => {
+      show();
+      expect(screen.getByRole("button", { name: "Finalizar pregunta" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cerrar sala" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cerrar la sala" })).toBeInTheDocument();
     });
 
     it("sin timer, el anfitrión la finaliza con el botón", async () => {
@@ -103,29 +117,45 @@ describe("HostQuiz", () => {
   });
 
   describe("resultados", () => {
-    const results = { room: { status: "results" as const }, data: { question: { ...question, correct_option: "B" as const, explanation: "Porque 1/2 + 1/2 = 1." }, ranking_top: [{ position: 1, display_name: "Ana P. B.", points: 980 }, { position: 2, display_name: "Beto P. B.", points: 0 }] } };
+    const results = { room: { status: "results" as const }, data: { question: { ...question, correct_option: "B" as const, explanation: "Porque 1/2 + 1/2 = 1." }, ranking: [{ position: 1, previous_position: 2, display_name: "Ana P. B.", points: 980 }, { position: 2, previous_position: 1, display_name: "Beto P. B.", points: 0 }] } };
 
-    it("marca la respuesta correcta y muestra la explicación", () => {
-      show(results);
+    it("marca la correcta y muestra cuántos eligió cada alternativa", () => {
+      show({ ...results, counts: counts(4) });
       expect(screen.getByText("Correcta")).toBeInTheDocument();
-      expect(screen.getByText(/Porque 1\/2/)).toBeInTheDocument();
+      expect(screen.getByLabelText("3 estudiantes eligieron la B")).toBeInTheDocument();
+      expect(screen.getByLabelText("1 estudiante eligió la A")).toBeInTheDocument();
     });
 
-    it("sin explicación lo dice", () => {
+    it("la explicación está oculta y se abre en un modal con «Ver explicación»", async () => {
+      const user = userEvent.setup();
+      show(results);
+      expect(screen.queryByText(/Porque 1\/2/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Ver explicación" }));
+      expect(screen.getByRole("dialog")).toHaveTextContent(/Porque 1\/2/);
+    });
+
+    it("sin explicación lo dice", async () => {
+      const user = userEvent.setup();
       show({ ...results, data: { ...results.data, question: { ...results.data.question, explanation: null } } });
+      await user.click(screen.getByRole("button", { name: "Ver explicación" }));
       expect(screen.getByText("Esta pregunta no tiene explicación.")).toBeInTheDocument();
     });
 
-    it("muestra los primeros del ranking con sus puntos", () => {
-      show(results);
-      const ranking = within(screen.getByRole("heading", { name: "Los 5 primeros" }).closest("div")!);
-      expect(ranking.getByText("Ana P. B.")).toBeInTheDocument();
-      expect(ranking.getByText("980")).toBeInTheDocument();
-    });
-
-    it("pasa a la siguiente pregunta", async () => {
+    it("el ranking no se ve hasta pulsar «Siguiente»; entonces aparece con los puntajes", async () => {
       const user = userEvent.setup();
       show(results);
+      expect(screen.queryByText("Ana P. B.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Siguiente pregunta" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Siguiente" }));
+      expect(screen.getByText("Ana P. B.")).toBeInTheDocument();
+      expect(screen.getByText("980")).toBeInTheDocument();
+      expect(screen.getByText(/puesto más arriba/)).toBeInTheDocument();
+    });
+
+    it("tras ver el ranking pasa a la siguiente pregunta", async () => {
+      const user = userEvent.setup();
+      show(results);
+      await user.click(screen.getByRole("button", { name: "Siguiente" }));
       await user.click(screen.getByRole("button", { name: "Siguiente pregunta" }));
       await waitFor(() => expect(mocks.nextQuestion).toHaveBeenCalledWith("room-1"));
     });
@@ -187,7 +217,7 @@ describe("HostQuiz", () => {
     });
   });
 
-  it("muestra un esqueleto mientras carga el estado", () => {
+  it("muestra la pantalla de carga mientras llega el estado", () => {
     show({ loading: true });
     expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
   });

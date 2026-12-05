@@ -16,6 +16,7 @@ export type RoomEvent =
   | { type: "room_finished"; payload: Record<string, never> }
   | { type: "final_revealed"; payload: { results: Record<string, { points: number; position: number }> } }
   | { type: "room_closed"; payload: Record<string, never> }
+  | { type: "player_removed"; payload: { player_id: string } }
   | { type: "presence_join"; key: string; role: PresenceRole }
   | { type: "presence_leave"; key: string; role: PresenceRole };
 
@@ -25,7 +26,7 @@ export type HostEvent =
   | { type: "player_left"; payload: { player_id: string } }
   | { type: "answer_counts"; payload: AnswerCounts & { counts: Record<AnswerOption, number> } };
 
-export const ROOM_EVENT_TYPES = ["question_opened", "question_closed", "room_finished", "final_revealed", "room_closed"] as const;
+export const ROOM_EVENT_TYPES = ["question_opened", "question_closed", "room_finished", "final_revealed", "room_closed", "player_removed"] as const;
 export const HOST_EVENT_TYPES = ["player_joined", "player_left", "answer_counts"] as const;
 
 export const roomChannelName = (roomId: string) => `live-room:${roomId}`;

@@ -26,6 +26,10 @@ describe("studentView", () => {
   it("pregunta cerrada: su resultado", () => expect(studentView(run(event(opened(1)), event(closed(1))))).toBe("result"));
   it("terminó pero el anfitrión no mostró el podio: calculando", () => expect(studentView(run(server({ status: "finished", current_position: 3 })))).toBe("calculating"));
   it("podio mostrado: su puesto final", () => expect(studentView(run(server({ status: "finished", current_position: 3 }, { final: { points: 2000, position: 1 } })))).toBe("final"));
+  it("el anfitrión lo saca: solo si el aviso es para él", () => {
+    expect(studentView(run(event({ type: "player_removed", payload: { player_id: ME } })))).toBe("removed");
+    expect(studentView(run(event(opened(1)), event({ type: "player_removed", payload: { player_id: "otro" } })))).toBe("question");
+  });
   it("sala cerrada", () => expect(studentView(run(event({ type: "room_closed", payload: {} })))).toBe("closed"));
 });
 

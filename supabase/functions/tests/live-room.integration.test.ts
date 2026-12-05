@@ -11,6 +11,10 @@ const secretKey = Deno.env.get("SUPABASE_SECRET_KEY") ??
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const enabled = Boolean(url && publishableKey && secretKey);
 const password = "Prueba-Live-2026!x";
+// Cada pregunta se muestra sola 5 s antes de aceptar respuestas (migración live_question_intro).
+const QUESTION_INTRO_MS = 5200;
+const waitForQuestionIntro = () =>
+  new Promise((resolve) => setTimeout(resolve, QUESTION_INTRO_MS));
 
 Deno.test({
   name: "live mode: a full room from creation to the saved final ranking",
@@ -332,6 +336,7 @@ Deno.test({
     );
     assert.equal(started.room.status, "question");
     assert.equal("correct_option" in started.question, false);
+    await waitForQuestionIntro();
     assert.equal(
       (await call(outsiderSession.token, "POST", "/rooms/join", { code })).body
         .error.code,
@@ -415,6 +420,7 @@ Deno.test({
     await expectCall(200, hostSession.token, "POST", "/rooms/next-question", {
       room_id: roomId,
     });
+    await waitForQuestionIntro();
     assert.equal(
       (await call(hostSession.token, "POST", "/rooms/next-question", {
         room_id: roomId,
@@ -699,7 +705,8 @@ Deno.test({
       room_id: roomId,
     });
     assert.equal(early.body.error.code, "timer_running");
-    await new Promise((resolve) => setTimeout(resolve, 5500));
+    // 5 s de introducción + 5 s de timer.
+    await new Promise((resolve) => setTimeout(resolve, 10_500));
     const closed = await call(hostToken, "/rooms/close-question", {
       room_id: roomId,
     });
@@ -881,6 +888,7 @@ Deno.test({
       (await call(host.token, "/rooms/start", { room_id: roomId })).status,
       200,
     );
+    await waitForQuestionIntro();
 
     const results = await Promise.all(
       students.map((student) =>

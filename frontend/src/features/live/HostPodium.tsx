@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import type { FinalRankingRow } from "./api";
+import type { RankingRow } from "./api";
 import { podiumPlaces, restOfRanking, revealOrder, revealSchedule, type PodiumPosition } from "./podium-model";
 
 const PLACE_LABEL: Record<PodiumPosition, string> = { 1: "Primer lugar", 2: "Segundo lugar", 3: "Tercer lugar" };
@@ -15,7 +15,9 @@ const STEP_STYLE: Record<PodiumPosition, string> = {
 const DISPLAY_ORDER: PodiumPosition[] = [2, 1, 3];
 
 interface Props {
-  ranking: FinalRankingRow[];
+  ranking: RankingRow[];
+  /** Cuántos puestos subió quien ocupa cada lugar del podio en la última pregunta (solo los que subieron). */
+  climbs?: Record<number, number>;
   /** Con `true` se revela del 3.º al 1.º con pausas; con `false` se muestra todo de una vez. */
   animate: boolean;
   /** Se llama una vez al terminar la animación (no se llama sin animación). */
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** Podio de los tres primeros y, debajo, el resto del ranking en orden descendente. */
-export function HostPodium({ ranking, animate, onDone }: Props) {
+export function HostPodium({ ranking, animate, climbs, onDone }: Props) {
   const places = podiumPlaces(ranking);
   const order = revealOrder(places);
   const rest = restOfRanking(ranking);
@@ -55,9 +57,10 @@ export function HostPodium({ ranking, animate, onDone }: Props) {
         const shown = isShown(position);
         return <li key={position} className="flex min-w-0 max-w-56 flex-1 flex-col items-center justify-end" data-place={position} data-shown={shown}>
           <div className="min-h-16 w-full text-center">
-            {shown && <div className="animate-podium-name">
+            {shown && <div className={climbs?.[position] ? "animate-rank-up" : "animate-podium-name"}>
               <p className="truncate font-semibold">{place.row.display_name}</p>
               <p className="type-display text-2xl">{place.row.points}<span className="sr-only"> puntos</span></p>
+              {climbs?.[position] ? <p className="text-sm font-semibold text-success-text">▲ {climbs[position]}<span className="sr-only"> {climbs[position] === 1 ? "puesto" : "puestos"} más arriba</span></p> : null}
             </div>}
           </div>
           <div aria-hidden className={clsx("mt-2 grid w-full origin-bottom place-items-center rounded-t-2xl border-2 type-display text-4xl", STEP_STYLE[position], shown ? "animate-podium-rise" : "opacity-0")} style={{ height: STEP_HEIGHT[position] }}>{position}</div>

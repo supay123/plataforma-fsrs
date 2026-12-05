@@ -3,7 +3,7 @@ import { useLeaveWarning, usePortalFocus, type LeaveWarning } from "../../compon
 
 export const HOST_LEAVE_WARNING: LeaveWarning = {
   title: "¿Salir de la sala?",
-  body: "Tus estudiantes se quedarán esperando hasta que vuelvas a abrir la sala desde Salas en vivo. Mientras estés fuera, no podrán avanzar.",
+  body: "Tus estudiantes se quedarán esperando hasta que vuelvas a abrir la sala desde Crear la sala. Mientras estés fuera, no podrán avanzar.",
   confirmLabel: "Salir de la sala",
 };
 

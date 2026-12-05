@@ -40,6 +40,8 @@ export interface AnswerCounts { position: number; answered: number; total_player
 
 export interface LiveTopic { course_id: string; course_name: string; topic_id: string; topic_name: string; question_count: number }
 export interface RankingRow { position: number; display_name: string; points: number }
+/** Una fila del ranking al cerrar una pregunta: con el puesto que tenía antes de ella, para mostrar quién subió. */
+export interface ResultRankingRow extends RankingRow { previous_position: number }
 export interface FinalRankingRow extends RankingRow { correct_count: number }
 
 /** Resultado de abrir una pregunta (empezar y "siguiente"). */
@@ -53,7 +55,7 @@ export interface HostRoomState {
   role: "host"; server_now: string; room: RoomSummary;
   players: Array<{ player_id: string; display_name: string; left: boolean }>;
   question: (LiveQuestion & { correct_option?: AnswerOption; explanation?: string | null }) | null;
-  answer_counts: AnswerCounts | null; ranking_top: RankingRow[] | null; final_ranking: FinalRankingRow[] | null;
+  answer_counts: AnswerCounts | null; ranking: ResultRankingRow[] | null; final_ranking: FinalRankingRow[] | null;
 }
 export interface PlayerRoomState {
   role: "player"; server_now: string; room: RoomSummary; left: boolean;
@@ -79,6 +81,9 @@ export const submitAnswer = (roomId: string, position: number, selectedOption: A
 export const closeQuestion = (roomId: string) => post<ClosedQuestion>("rooms/close-question", { room_id: roomId });
 export const nextQuestion = (roomId: string) => post<OpenedQuestion>("rooms/next-question", { room_id: roomId });
 export const revealFinal = (roomId: string) => post<{ status: "revealed" }>("rooms/reveal-final", { room_id: roomId });
+export const removePlayer = (roomId: string, playerId: string) => post<{ status: "removed" }>("rooms/remove-player", { room_id: roomId, player_id: playerId });
+export const closeActiveRooms = () => post<{ status: "closed"; closed: number }>("rooms/close-active");
 export const closeRoom = (roomId: string) => post<{ status: "closed" }>("rooms/close", { room_id: roomId });
 export const listSavedRankings = () => get<{ rankings: SavedRanking[] }>("rankings").then((response) => response.rankings);
 export const getSavedRanking = (rankingId: string) => get<{ ranking: SavedRanking; entries: FinalRankingRow[] }>(`rankings/entries?id=${encodeURIComponent(rankingId)}`);
+export const deleteSavedRanking = (rankingId: string) => invokeFunction<{ status: "deleted" }, Record<string, never>>(`live-room/rankings?id=${encodeURIComponent(rankingId)}`, {}, { method: "DELETE" });

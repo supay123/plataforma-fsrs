@@ -7,7 +7,7 @@ import { StudentQuestionView } from "./StudentQuestionView";
 const question: LiveQuestion = { position: 2, statement: "¿Cuánto es 1/2 + 1/2?", options: { A: "Medio", B: "Uno", C: "Dos", D: "Cero" } };
 const show = (props: Partial<Parameters<typeof StudentQuestionView>[0]> = {}) => {
   const onAnswer = vi.fn();
-  render(<StudentQuestionView question={question} questionCount={5} timerSeconds={null} endsAt={null} onAnswer={onAnswer} {...props} />);
+  render(<StudentQuestionView question={question} questionCount={5} timerSeconds={null} startsAt={null} endsAt={null} onAnswer={onAnswer} {...props} />);
   return onAnswer;
 };
 
@@ -20,6 +20,13 @@ describe("StudentQuestionView", () => {
     expect(screen.getByText(/¿Cuánto es/)).toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(4);
     expect(screen.getByRole("button", { name: /Alternativa B:\s*Uno/ })).toBeInTheDocument();
+  });
+
+  it("los primeros segundos muestra solo la pregunta con un mensaje y sin alternativas", () => {
+    show({ startsAt: Date.now() + 4800 });
+    expect(screen.getByText("Preparado")).toBeInTheDocument();
+    expect(screen.getByText(/¿Cuánto es/)).toBeInTheDocument();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
   it("al elegir una alternativa avisa cuál fue", async () => {

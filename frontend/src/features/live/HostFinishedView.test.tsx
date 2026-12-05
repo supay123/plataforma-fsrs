@@ -20,7 +20,7 @@ const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAs
 function show(props: { alreadyRevealed?: boolean; closing?: boolean } = {}) {
   const onClose = vi.fn(); const onRevealed = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><HostFinishedView roomId="room-1" ranking={ranking} alreadyRevealed={props.alreadyRevealed ?? false} closing={props.closing ?? false} onClose={onClose} onRevealed={onRevealed} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><HostFinishedView roomId="room-1" ranking={ranking} alreadyRevealed={props.alreadyRevealed ?? false} closing={props.closing ?? false} onClose={onClose} onRevealed={onRevealed} shell={{ connected: 0, connection: "connected", exitLabel: "Cerrar la sala", onExit: vi.fn() }} /></QueryClientProvider>);
   return { onClose, onRevealed };
 }
 

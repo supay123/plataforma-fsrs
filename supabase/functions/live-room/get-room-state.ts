@@ -14,13 +14,12 @@ import {
   toRoomSummary,
 } from "./room-access.ts";
 
-const TOP_RANKING_SIZE = 5;
-
 /**
  * GET /live-room/rooms/state?room_id=
  * Estado completo de la sala para (re)pintar la pantalla al entrar, recargar o
  * reconectar. El anfitrión recibe además la lista de estudiantes, el conteo de
- * respuestas y, al cerrar una pregunta, la respuesta correcta y el ranking. El
+ * respuestas y, al cerrar una pregunta, la respuesta correcta y el ranking completo
+ * (con el puesto que cada uno tenía antes de esa pregunta). El
  * estudiante recibe la pregunta sin respuesta correcta, lo que respondió y su
  * resultado; su puesto final solo cuando el anfitrión terminó el podio.
  */
@@ -43,6 +42,30 @@ export async function getRoomState(
     const question = hasQuestion
       ? await loadQuestion(context, roomId, room.current_position)
       : null;
+    const { data: questionAnswers, error: answersError } =
+      room.status === "results"
+        ? await context.supabaseAdmin
+          .from(TABLES.liveRoomAnswers)
+          .select("player_id,is_correct,points")
+          .eq("room_id", roomId)
+          .eq("position", room.current_position)
+        : { data: [], error: null };
+    if (answersError) {
+      throw new AppError(500, "live_answers_failed", answersError.message);
+    }
+    const earnedByPlayer = new Map(
+      questionAnswers.map((answer) => [answer.player_id, answer]),
+    );
+    const previousPositions = new Map(
+      rankLivePlayers(players.map((player) => {
+        const earned = earnedByPlayer.get(player.player_id);
+        return {
+          ...player,
+          points: player.points - (earned?.points ?? 0),
+          correct_count: player.correct_count - (earned?.is_correct ? 1 : 0),
+        };
+      })).map((player) => [player.player_id, player.position]),
+    );
     const closed = room.status === "results" || room.status === "finished";
     return json({
       role: "host",
@@ -65,9 +88,11 @@ export async function getRoomState(
       answer_counts: hasQuestion
         ? await loadAnswerCounts(context, roomId, room.current_position)
         : null,
-      ranking_top: room.status === "results"
-        ? ranked.slice(0, TOP_RANKING_SIZE).map((player) => ({
+      ranking: room.status === "results"
+        ? ranked.map((player) => ({
           position: player.position,
+          previous_position: previousPositions.get(player.player_id) ??
+            player.position,
           display_name: player.display_name,
           points: player.points,
         }))

@@ -1,18 +1,24 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
-import { Skeleton } from "../../components/ui/skeleton";
 import { useModal } from "../../components/ui/use-modal";
 import { useToast } from "../../components/ui/use-toast";
 import { normalizeError } from "../../lib/api/errors";
+import { useNow } from "../../lib/use-now";
 import { closeQuestion, closeRoom, nextQuestion, type RoomSummary } from "./api";
 import { HostFinishedView } from "./HostFinishedView";
+import { HostLoadingScreen } from "./HostLoadingScreen";
 import { HostQuestionView } from "./HostQuestionView";
 import { HostResultsView } from "./HostResultsView";
-import { questionEndsAt } from "./quiz-model";
+import { HostRoomShell } from "./HostRoomShell";
+import { connectedCount } from "./lobby-model";
+import { finishButtonLabel, questionEndsAt, questionStartsAt } from "./quiz-model";
 import { refreshHostRoom } from "./room-queries";
 import { useHostRoom } from "./use-host-room";
 import { useRoomLeaveGuard } from "./use-room-leave-guard";
+
+// Mientras llegan los datos de la primera pregunta (tras empezar, el lobby ya cubrió el resto de la barra).
+const LOADING_PROGRESS = 90;
 
 // Si el servidor aún no da por terminado el timer (diferencia de milisegundos entre relojes), se reintenta.
 const CLOSE_RETRY_MILLISECONDS = 700;
@@ -23,7 +29,10 @@ export function HostQuiz({ room, hostId }: { room: RoomSummary; hostId: string }
   const client = useQueryClient();
   const modal = useModal();
   const toast = useToast();
-  const { state, counts } = useHostRoom(room.id, hostId);
+  const { state, counts, lobby, status: connection } = useHostRoom(room.id, hostId);
+  // Posición de la pregunta cuyo ranking ya se pidió ver: así cada pregunta nueva vuelve a empezar por las respuestas.
+  const [rankingShownFor, setRankingShownFor] = useState<number | null>(null);
+  const now = useNow(250);
   const data = state.data;
   const status = data?.room.status ?? room.status;
   // Una vez avisados los estudiantes de su puesto final, salir ya no los deja esperando.
@@ -64,16 +73,32 @@ export function HostQuiz({ room, hostId }: { room: RoomSummary; hostId: string }
     onConfirm: () => shut.mutateAsync(),
   });
 
-  if (!data || !data.question) return <div role="status" aria-busy="true" aria-label="Cargando la sala" className="grid gap-6"><Skeleton height={120} rounded="2xl" /><Skeleton height={260} rounded="2xl" /></div>;
+  const shell = (children: React.ReactNode, rightAction?: React.ReactNode, leftAction: React.ReactNode = closeRoomButton) => <HostRoomShell connected={connectedCount(lobby)} connection={connection} exitLabel="Cerrar la sala" exitDisabled={shut.isPending} onExit={confirmShut} leftAction={leftAction} rightAction={rightAction}>{children}</HostRoomShell>;
+  const closeRoomButton = <Button type="button" variant="ghost" disabled={shut.isPending} onClick={confirmShut}>Cerrar sala</Button>;
+
+  if (!data || !data.question) return shell(<HostLoadingScreen progress={LOADING_PROGRESS} />, undefined, null);
   const { question } = data;
 
-  if (status === "finished") return <HostFinishedView roomId={room.id} ranking={data.final_ranking ?? []} alreadyRevealed={revealed} closing={shut.isPending} onClose={() => shut.mutate()} onRevealed={refresh} />;
+  if (status === "finished") return <HostFinishedView roomId={room.id} ranking={data.final_ranking ?? []} alreadyRevealed={revealed} closing={shut.isPending} onClose={() => shut.mutate()} onRevealed={refresh}
+    shell={{ connected: connectedCount(lobby), connection, exitLabel: "Cerrar la sala", exitDisabled: shut.isPending, onExit: confirmShut }} />;
 
-  const view = status === "results" && question.correct_option
-    ? <HostResultsView room={data.room} question={question} correctOption={question.correct_option} explanation={question.explanation ?? null} counts={counts} ranking={data.ranking_top ?? []} advancing={next.isPending} onNext={() => next.mutate()} />
-    : <HostQuestionView room={data.room} question={question} counts={counts} endsAt={endsAt} closing={close.isPending} closeFailed={close.isError} onFinish={() => close.mutate()} />;
-  return <div className="grid gap-6">
-    {view}
-    <div className="flex justify-start"><Button type="button" variant="ghost" disabled={shut.isPending} onClick={confirmShut}>Cerrar sala</Button></div>
-  </div>;
+  if (status === "results" && question.correct_option) {
+    const rankingShown = rankingShownFor === room.current_position;
+    return shell(
+      <HostResultsView room={data.room} question={question} correctOption={question.correct_option} explanation={question.explanation ?? null} counts={counts} ranking={data.ranking ?? []} rankingShown={rankingShown} />,
+      rankingShown
+        ? <Button type="button" disabled={next.isPending} onClick={() => next.mutate()}>{next.isPending ? "Abriendo…" : "Siguiente pregunta"}</Button>
+        : <Button type="button" onClick={() => setRankingShownFor(room.current_position)}>Siguiente</Button>,
+    );
+  }
+
+  const startsAt = questionStartsAt(data.room.question_started_at, data.server_now, state.dataUpdatedAt);
+  const waitingToStart = startsAt !== null && startsAt > now;
+  const finishAction = waitingToStart ? null
+    : room.timer_seconds
+      ? close.isError
+        ? <Button type="button" disabled={close.isPending} onClick={() => close.mutate()}>Reintentar cierre</Button>
+        : <p className="text-sm text-fg-muted">La pregunta se cierra sola cuando termina el tiempo.</p>
+      : <Button type="button" disabled={close.isPending} onClick={() => close.mutate()}>{close.isPending ? "Finalizando…" : finishButtonLabel(room)}</Button>;
+  return shell(<HostQuestionView room={data.room} question={question} counts={counts} startsAt={startsAt} endsAt={endsAt} />, finishAction);
 }

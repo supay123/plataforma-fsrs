@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
-/** Hora actual que se actualiza cada segundo (para cuentas regresivas). */
-export function useNow() {
+/** Hora actual que se actualiza cada segundo (o cada `intervalMilliseconds`) para cuentas regresivas. */
+export function useNow(intervalMilliseconds = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMilliseconds);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [intervalMilliseconds]);
   return now;
 }
 

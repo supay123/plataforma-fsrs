@@ -1,7 +1,7 @@
-import type { FinalRankingRow } from "./api";
+import type { RankingRow } from "./api";
 
 export type PodiumPosition = 1 | 2 | 3;
-export interface PodiumPlace { position: PodiumPosition; row: FinalRankingRow }
+export interface PodiumPlace { position: PodiumPosition; row: RankingRow }
 
 // Milisegundos de la animación: primero entra el 3.º, luego el 2.º y, tras una pausa, el 1.º.
 export const FIRST_REVEAL_MS = 800;
@@ -10,7 +10,7 @@ export const REST_AFTER_MS = 1800;
 export const DONE_AFTER_MS = 900;
 
 /** Los tres primeros que existan (con menos de tres estudiantes, los que haya). */
-export function podiumPlaces(ranking: FinalRankingRow[]): PodiumPlace[] {
+export function podiumPlaces(ranking: RankingRow[]): PodiumPlace[] {
   return ranking.slice(0, 3).map((row, index) => ({ position: (index + 1) as PodiumPosition, row }));
 }
 
@@ -18,7 +18,7 @@ export function podiumPlaces(ranking: FinalRankingRow[]): PodiumPlace[] {
 export const revealOrder = (places: PodiumPlace[]): PodiumPlace[] => [...places].reverse();
 
 /** Del 4.º en adelante, ya en orden descendente. */
-export const restOfRanking = (ranking: FinalRankingRow[]): FinalRankingRow[] => ranking.slice(3);
+export const restOfRanking = (ranking: RankingRow[]): RankingRow[] => ranking.slice(3);
 
 /** Cuándo (ms desde que empieza) se revela cada lugar, cuándo aparece el resto y cuándo termina todo. */
 export function revealSchedule(placeCount: number): { placeAt: number[]; restAt: number; doneAt: number } {

@@ -19,6 +19,10 @@ export interface RoomActionBody {
   room_id?: unknown;
 }
 
+export interface RemovePlayerBody extends RoomActionBody {
+  player_id?: unknown;
+}
+
 export interface JoinRoomBody {
   code?: unknown;
 }

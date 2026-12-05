@@ -41,7 +41,7 @@ describe("subscribeAsStudent", () => {
     const events: RoomEvent[] = [];
     subscribeAsStudent(client, { roomId: "r1", userId: "u1", onEvent: (event) => events.push(event), onStatusChange: noop });
     const listeners = channels.get("live-room:r1")!.listeners;
-    expect([...listeners.keys()].sort()).toEqual(["broadcast:final_revealed", "broadcast:question_closed", "broadcast:question_opened", "broadcast:room_closed", "broadcast:room_finished", "presence:join", "presence:leave"]);
+    expect([...listeners.keys()].sort()).toEqual(["broadcast:final_revealed", "broadcast:player_removed", "broadcast:question_closed", "broadcast:question_opened", "broadcast:room_closed", "broadcast:room_finished", "presence:join", "presence:leave"]);
     listeners.get("broadcast:room_closed")!({ payload: {} } as never);
     expect(events).toEqual([{ type: "room_closed", payload: {} }]);
   });
