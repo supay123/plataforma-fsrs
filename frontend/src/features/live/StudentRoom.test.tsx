@@ -36,9 +36,9 @@ describe("StudentRoom", () => {
     expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
   });
 
-  it("antes de empezar: mascota feliz que dice que espere al dueño de la sala, con un consejo", () => {
+  it("antes de empezar: mascota feliz que espera al dueño de la sala, con un consejo", () => {
     show(model({ status: "lobby", position: 0 }));
-    expect(screen.getByText(/Espera a que el dueño de la sala le dé a empezar/)).toBeInTheDocument();
+    expect(screen.queryByText(/Espera a que el dueño de la sala le dé a empezar/)).not.toBeInTheDocument();
     expect(screen.getByText("Consejo")).toBeInTheDocument();
   });
 

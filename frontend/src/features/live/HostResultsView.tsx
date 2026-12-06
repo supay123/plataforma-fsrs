@@ -12,17 +12,19 @@ interface Props {
   explanation: string | null;
   counts: AnswerCounts | null;
   ranking: ResultRankingRow[];
+  /** Ranking de la pregunta anterior, para animar los puntajes cuando suben. */
+  previousRanking?: ResultRankingRow[] | null;
   /** Primero se ven las respuestas; con `true`, el ranking. */
   rankingShown: boolean;
 }
 
 /** Pregunta cerrada: cuántos eligieron cada alternativa (con la correcta y su explicación) y, al pasar al siguiente paso, el ranking. */
-export function HostResultsView({ room, question, correctOption, explanation, counts, ranking, rankingShown }: Props) {
+export function HostResultsView({ room, question, correctOption, explanation, counts, ranking, previousRanking, rankingShown }: Props) {
   const modal = useModal();
 
   if (rankingShown) return <div className="grid gap-6">
     <h2 className="type-heading text-center text-2xl">Ranking</h2>
-    <HostRankingView ranking={ranking} />
+    <HostRankingView ranking={ranking} previousRanking={previousRanking} />
   </div>;
 
   return <div className="grid gap-6">

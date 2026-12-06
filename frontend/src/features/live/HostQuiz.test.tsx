@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { PortalModeContext, type PortalModeApi } from "../../components/layout/portal-mode";
 import { ModalProvider } from "../../components/ui/modal";
 import { ToastProvider } from "../../components/ui/toast";
@@ -29,7 +30,19 @@ function show(overrides: { room?: Partial<RoomSummary>; data?: Partial<HostRoomS
   mocks.useHostRoom.mockReturnValue({ state: { data, dataUpdatedAt: Date.now() }, lobby: emptyLobby, status: "connected", counts: overrides.counts === undefined ? counts(2) : overrides.counts });
   const portal: PortalModeApi = { setFocus: vi.fn(), setLeaveWarning: vi.fn() };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ToastProvider><ModalProvider><PortalModeContext.Provider value={portal}><HostQuiz room={room} hostId="host-1" /></PortalModeContext.Provider></ModalProvider></ToastProvider></QueryClientProvider>);
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <ModalProvider>
+            <PortalModeContext.Provider value={portal}>
+              <HostQuiz room={room} hostId="host-1" />
+            </PortalModeContext.Provider>
+          </ModalProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
   return portal;
 }
 

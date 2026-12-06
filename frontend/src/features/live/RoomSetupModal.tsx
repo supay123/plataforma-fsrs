@@ -27,6 +27,7 @@ export function RoomSetupModal({ topic, onCancel }: { topic: LiveTopic; onCancel
       await client.invalidateQueries({ queryKey: currentRoomQueryKey });
       if (roomTab.current) roomTab.current.location.href = HOST_ROOM_PATH;
       else navigate(HOST_ROOM_PATH);
+      onCancel?.();
     },
     onError: () => roomTab.current?.close(),
   });

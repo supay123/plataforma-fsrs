@@ -4,6 +4,7 @@ import { MathText } from "../../lib/math";
 import { useNow } from "../../lib/use-now";
 import { ANSWER_OPTIONS, type AnswerOption, type LiveQuestion } from "./api";
 import { QuestionIntroBar } from "./QuestionIntroBar";
+import { ENTRANCE_START_SECONDS } from "./QuestionOptions";
 import { introMessage, secondsLeft } from "./quiz-model";
 
 interface Props {
@@ -24,15 +25,15 @@ export function StudentQuestionView({ question, questionCount, timerSeconds, sta
   const expired = left === 0;
   const timerValue = left === null || !timerSeconds ? 0 : Math.round((left / timerSeconds) * 100);
 
-  if (startsAt !== null && now < startsAt) return <div className="grid justify-items-center gap-6 pt-10 text-center">
+  if (startsAt !== null && now < startsAt) return <div className="grid min-h-[70vh] content-center justify-items-center gap-6 text-center">
     <p key={introMessage(startsAt, now)} className="type-display animate-tip text-4xl text-primary-text" aria-live="polite">{introMessage(startsAt, now)}</p>
-    <Eyebrow className="justify-center">Pregunta {question.position} de {questionCount}</Eyebrow>
-    <h2 className="type-heading text-2xl"><MathText>{question.statement}</MathText></h2>
+    <h2 className="type-heading animate-question-in text-2xl"><MathText>{question.statement}</MathText></h2>
+    <p className="type-display rounded-full bg-blocks px-4 py-1.5 text-lg text-on-blocks">{question.position}/{questionCount}</p>
     <QuestionIntroBar startsAt={startsAt} />
   </div>;
 
   return <div className="grid gap-6">
-    <div>
+    <div className="animate-question-settle">
       <Eyebrow>Pregunta {question.position} de {questionCount}</Eyebrow>
       <h2 className="type-heading mt-2 text-xl"><MathText>{question.statement}</MathText></h2>
       {left !== null && <div className="mt-4">
@@ -42,7 +43,7 @@ export function StudentQuestionView({ question, questionCount, timerSeconds, sta
     </div>
     {expired && <p className="text-sm font-semibold text-fg-muted">Se acabó el tiempo. Espera a que se muestren los resultados.</p>}
     <ul aria-label="Alternativas" className="grid gap-3">
-      {ANSWER_OPTIONS.map((option) => <li key={option}>
+      {ANSWER_OPTIONS.map((option, index) => <li key={option} className="animate-option-in" style={{ animationDelay: `${ENTRANCE_START_SECONDS + index * 0.12}s` }}>
         <button type="button" disabled={expired} onClick={() => onAnswer(option)}
           className={clsx("flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 border-line-strong bg-blocks p-4 text-left text-on-blocks shadow-[0_3px_0_var(--c-line-strong)] transition",
             "hover:bg-sunken focus-visible:border-primary focus-visible:outline-none active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50")}>

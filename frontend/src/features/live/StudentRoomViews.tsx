@@ -14,15 +14,17 @@ export function StudentWaitingView({ children, mood = "idle", event, eventKey, o
   return <div className="grid justify-items-center gap-6 py-6">
     <MascotAdvice bare mood={mood} event={event} eventKey={eventKey} size={MASCOT_SIZE}>{children}</MascotAdvice>
     <LiveTip />
-    {onLeave && <Button type="button" variant="ghost" disabled={leaving} onClick={onLeave}>Salir de la sala</Button>}
+    {onLeave && <Button type="button" variant="primary" disabled={leaving} onClick={onLeave}>Salir de la sala</Button>}
   </div>;
 }
 
-/** Ya respondió: dice qué eligió y espera a que el anfitrión cierre la pregunta. */
-export function StudentAnsweredView({ option, position, onLeave, leaving }: { option: AnswerOption | null; position: number; onLeave: () => void; leaving: boolean }) {
-  return <StudentWaitingView mood="thinking" event="loading" eventKey={position} onLeave={onLeave} leaving={leaving}>
-    {option ? `Elegiste la ${option}. ` : ""}Espera a que la pregunta finalice para ver tus resultados.
-  </StudentWaitingView>;
+/** Ya respondió: dice qué eligió y espera a que el anfitrión cierre la pregunta. Sin consejo ni botón de salida. */
+export function StudentAnsweredView({ option, position, leaving }: { option: AnswerOption | null; position: number; leaving: boolean }) {
+  return <div className="grid justify-items-center gap-6 py-6">
+    <MascotAdvice bare mood="thinking" event="loading" eventKey={position} size={MASCOT_SIZE}>
+      {option ? `Elegiste la ${option}. ` : ""}Espera a que la pregunta finalice para ver tus resultados.
+    </MascotAdvice>
+  </div>;
 }
 
 const plural = (count: number) => `${count} ${count === 1 ? "punto" : "puntos"}`;

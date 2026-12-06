@@ -10,8 +10,8 @@ describe("pantallas del estudiante", () => {
   it("espera: el mensaje, un consejo para responder rápido y bien y la salida", async () => {
     const user = userEvent.setup();
     const onLeave = vi.fn();
-    render(<StudentWaitingView mood="happy" onLeave={onLeave} leaving={false}>¡Estás dentro! Espera a que el dueño de la sala le dé a empezar.</StudentWaitingView>);
-    expect(screen.getByText(/Espera a que el dueño de la sala le dé a empezar/)).toBeInTheDocument();
+    render(<StudentWaitingView mood="happy" onLeave={onLeave} leaving={false} />);
+    expect(screen.queryByText(/Espera a que el dueño de la sala le dé a empezar/)).not.toBeInTheDocument();
     expect(screen.getByText("Consejo")).toBeInTheDocument();
     const tip = screen.getByText("Consejo").parentElement!.textContent!.replace("Consejo", "");
     expect(LIVE_TIPS).toContain(tip);
@@ -20,13 +20,13 @@ describe("pantallas del estudiante", () => {
   });
 
   it("ya respondió: dice qué eligió y que espere a que la pregunta finalice", () => {
-    render(<StudentAnsweredView option="B" position={2} onLeave={vi.fn()} leaving={false} />);
+    render(<StudentAnsweredView option="B" position={2} leaving={false} />);
     expect(screen.getByText(/Elegiste la B\. Espera a que la pregunta finalice para ver tus resultados\./)).toBeInTheDocument();
-    expect(screen.getByText("Consejo")).toBeInTheDocument();
+    expect(screen.queryByText("Consejo")).not.toBeInTheDocument();
   });
 
   it("respondió pero no alcanzó a enviarse: no inventa una alternativa", () => {
-    render(<StudentAnsweredView option={null} position={2} onLeave={vi.fn()} leaving={false} />);
+    render(<StudentAnsweredView option={null} position={2} leaving={false} />);
     expect(screen.queryByText(/Elegiste/)).not.toBeInTheDocument();
     expect(screen.getByText(/Espera a que la pregunta finalice/)).toBeInTheDocument();
   });

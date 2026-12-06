@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui";
 import { useModal } from "../../components/ui/use-modal";
 import { useToast } from "../../components/ui/use-toast";
 import { normalizeError } from "../../lib/api/errors";
 import { useNow } from "../../lib/use-now";
-import { closeQuestion, closeRoom, nextQuestion, type RoomSummary } from "./api";
+import { closeQuestion, closeRoom, nextQuestion, type ResultRankingRow, type RoomSummary } from "./api";
 import { HostFinishedView } from "./HostFinishedView";
 import { HostLoadingScreen } from "./HostLoadingScreen";
 import { HostQuestionView } from "./HostQuestionView";
@@ -29,11 +30,18 @@ export function HostQuiz({ room, hostId }: { room: RoomSummary; hostId: string }
   const client = useQueryClient();
   const modal = useModal();
   const toast = useToast();
+  const navigate = useNavigate();
   const { state, counts, lobby, status: connection } = useHostRoom(room.id, hostId);
   // Posición de la pregunta cuyo ranking ya se pidió ver: así cada pregunta nueva vuelve a empezar por las respuestas.
   const [rankingShownFor, setRankingShownFor] = useState<number | null>(null);
   const now = useNow(250);
   const data = state.data;
+  // Guarda el ranking de la pregunta anterior para animar los puntajes cuando suben.
+  const previousRankingRef = useRef<ResultRankingRow[] | null>(null);
+  const previousRanking = previousRankingRef.current;
+  useEffect(() => {
+    if (data?.ranking) previousRankingRef.current = data.ranking;
+  }, [data?.ranking]);
   const status = data?.room.status ?? room.status;
   // Una vez avisados los estudiantes de su puesto final, salir ya no los deja esperando.
   const revealed = Boolean(data?.room.revealed_at);
@@ -46,7 +54,7 @@ export function HostQuiz({ room, hostId }: { room: RoomSummary; hostId: string }
   };
   const close = useMutation({ mutationFn: () => closeQuestion(room.id), onSuccess: refresh, onError });
   const next = useMutation({ mutationFn: () => nextQuestion(room.id), onSuccess: refresh, onError });
-  const shut = useMutation({ mutationFn: () => closeRoom(room.id), onSuccess: refresh, onError });
+  const shut = useMutation({ mutationFn: () => closeRoom(room.id), onSuccess: () => navigate("/anfitrion/historial"), onError });
 
   // Con timer la pregunta se cierra sola al terminar el tiempo.
   const endsAt = data ? questionEndsAt(data.room, data.server_now, state.dataUpdatedAt) : null;
@@ -74,7 +82,7 @@ export function HostQuiz({ room, hostId }: { room: RoomSummary; hostId: string }
   });
 
   const shell = (children: React.ReactNode, rightAction?: React.ReactNode, leftAction: React.ReactNode = closeRoomButton) => <HostRoomShell connected={connectedCount(lobby)} connection={connection} exitLabel="Cerrar la sala" exitDisabled={shut.isPending} onExit={confirmShut} leftAction={leftAction} rightAction={rightAction}>{children}</HostRoomShell>;
-  const closeRoomButton = <Button type="button" variant="ghost" disabled={shut.isPending} onClick={confirmShut}>Cerrar sala</Button>;
+  const closeRoomButton = <Button type="button" variant="secondary" disabled={shut.isPending} onClick={confirmShut}>Cerrar sala</Button>;
 
   if (!data || !data.question) return shell(<HostLoadingScreen progress={LOADING_PROGRESS} />, undefined, null);
   const { question } = data;
@@ -85,7 +93,7 @@ export function HostQuiz({ room, hostId }: { room: RoomSummary; hostId: string }
   if (status === "results" && question.correct_option) {
     const rankingShown = rankingShownFor === room.current_position;
     return shell(
-      <HostResultsView room={data.room} question={question} correctOption={question.correct_option} explanation={question.explanation ?? null} counts={counts} ranking={data.ranking ?? []} rankingShown={rankingShown} />,
+      <HostResultsView room={data.room} question={question} correctOption={question.correct_option} explanation={question.explanation ?? null} counts={counts} ranking={data.ranking ?? []} previousRanking={previousRanking} rankingShown={rankingShown} />,
       rankingShown
         ? <Button type="button" disabled={next.isPending} onClick={() => next.mutate()}>{next.isPending ? "Abriendo…" : "Siguiente pregunta"}</Button>
         : <Button type="button" onClick={() => setRankingShownFor(room.current_position)}>Siguiente</Button>,
