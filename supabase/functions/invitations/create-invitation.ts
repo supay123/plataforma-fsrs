@@ -9,6 +9,7 @@ import { parseEmail } from "../_shared/registration.ts";
 import type { EdgeContext } from "../_shared/types.ts";
 import {
   assertDateOrder,
+  boolean,
   date,
   limaDate,
   optionalUuid,
@@ -31,6 +32,9 @@ export async function createInvitationHandler(
   // college_id solo se acepta de clientes antiguos que elegían institución.
   const teacherId = optionalUuid(body.teacher_id, "teacher_id");
   const collegeId = optionalUuid(body.college_id, "college_id");
+  const isHost = body.is_host === undefined
+    ? false
+    : boolean(body.is_host, "is_host");
   const accessValidFrom = date(body.access_valid_from, "access_valid_from");
   const accessValidUntil = date(body.access_valid_until, "access_valid_until");
   assertDateOrder(accessValidFrom, accessValidUntil);
@@ -66,6 +70,7 @@ export async function createInvitationHandler(
     email,
     teacher_id: teacherId ?? null,
     college_id: collegeId ?? null,
+    is_host: isHost,
     access_valid_from: accessValidFrom,
     access_valid_until: accessValidUntil,
   }, admin.id);
@@ -75,6 +80,7 @@ export async function createInvitationHandler(
     "invitation.created",
     "student_invitation",
     invitation.id,
+    { is_host: isHost },
   );
   return json({ invitation }, 201);
 }

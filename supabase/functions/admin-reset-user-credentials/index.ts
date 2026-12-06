@@ -21,7 +21,7 @@ export default {
           .from(TABLES.profiles)
           .select("id,user_code,role")
           .eq("id", userId)
-          .in("role", ["teacher", "student"])
+          .in("role", ["teacher", "student", "host"])
           .maybeSingle();
         if (currentError || !current || current.role === "admin") {
           throw new AppError(404, "user_not_found", "User not found.");

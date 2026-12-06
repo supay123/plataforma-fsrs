@@ -31,6 +31,7 @@ function_dirs=(
   promotions
   achievements
   ranking
+  live-room
 )
 
 for function_dir in "${function_dirs[@]}"; do

@@ -20,6 +20,7 @@ export async function checkInvitation(
       teacher_name: invitation.teacher_name,
       college_id: invitation.college_id,
       college_name: invitation.college_name,
+      is_host: invitation.is_host,
       access_valid_from: invitation.access_valid_from,
       access_valid_until: invitation.access_valid_until,
       expires_at: invitation.expires_at,

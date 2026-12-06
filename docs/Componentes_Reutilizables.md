@@ -221,8 +221,8 @@ en el borde. Los botones hijos llevan `shrink-0 whitespace-nowrap` y su propio
 
 ### Alert
 
-Aviso dentro de la página. `tone`: `"info"` (por defecto), `"success"` o
-`"error"`.
+Aviso dentro de la página. `tone`: `"info"` (por defecto), `"success"`,
+`"warning"` (advertencia, amarillo) o `"error"`.
 
 ### Badge
 
@@ -270,7 +270,7 @@ cada una crea su propio contexto WebGL). El menú lateral cuenta como una y sigu
 
 Reutilizables para colocar la mascota (`features/mascot/`):
 
-- `MascotAdvice`: cabeza + globo de texto (`tone`: `neutral`, `warning`, `success`; `event`
+- `MascotAdvice` (con `bare`: sin globo, mensaje centrado debajo; lo usan las pantallas del estudiante en vivo): cabeza + globo de texto (`tone`: `neutral`, `warning`, `success`; `event`
   y `eventKey` para reaccionar; `gaze` para que mire hacia un lado; `actions` para botones).
   El globo mide lo que ocupa su texto, con una colita hacia la boca; la mascota mueve la boca
   al aparecer y cada vez que cambia el mensaje (`speaking` en `PracticeMascot`). `emphasized`
@@ -564,6 +564,85 @@ profesor. Los enlaces internos se arman con `lib/portal-paths.ts`
 - `useRankingSettings` (`use-ranking-visible.ts`): configuración del ranking de la institución del usuario; decide si
   `PortalLayout` muestra el ítem "Ranking".
 - `api.ts`: `getRankingSettings`, `saveRankingSettings`, `refreshRankingCache`, `getRankingPage` (Edge Function `ranking`).
+
+## Modo en vivo (`features/live/`)
+
+Salas en tiempo real al estilo Kahoot. El servidor decide el estado y Realtime solo avisa que algo pasó; los
+contratos de la API y los avisos están en `docs/Edge_Functions.md` (función `live-room`).
+
+- `api.ts`: llamadas y tipos de la función `live-room` (salas, estado, rankings guardados y configuración por colegio).
+- `realtime-core.ts`, `host-realtime.ts`, `student-realtime.ts`: conexión en vivo. `subscribeAsStudent` solo abre el
+  canal de la sala y **no puede nombrar el canal del anfitrión** (un canal rechazado retrasa hasta 5 s los avisos de
+  esa conexión). `subscribeAsHost` abre la sala (con su presencia) y su canal propio. Cada canal informa si se cae
+  (`ConnectionStatus`); al reconectar hay que volver a pedir `GET /rooms/state`, porque los avisos perdidos no se reenvían.
+- `lobby-model.ts`: reductor puro del lobby (quién está dentro, quién tiene la conexión abierta y los avisos "se acaba
+  de conectar / se acaba de ir", sin repetirlos) y `lobbyLimit` (aviso de lag al **superar** el umbral y bloqueo al
+  **superar** el máximo).
+- `use-host-room.ts`: estado del servidor + avisos en vivo del anfitrión (lobby y conteo de respuestas), con refresco
+  de seguridad cada 20 s.
+- `room-queries.ts`: claves de las consultas y `refreshHostRoom`. **Toda acción que cambia el estado de la sala (empezar,
+  finalizar, siguiente pregunta) debe llamarlo**: refresca la sala actual (decide qué pantalla se ve) y el estado (trae
+  sus datos). Si solo se refresca la primera, la pantalla nueva arranca con el estado viejo y se queda cargando.
+- `quiz-model.ts`: lógica pura de la pregunta (fin del timer corregido con la hora del servidor, qué conteo mostrar, texto
+  del botón de finalizar, porcentajes).
+- `HostQuiz` (contenedor de la sala en marcha), `HostQuestionView` (pregunta abierta: conteo por alternativa, "todos
+  respondieron", cuenta regresiva), `HostResultsView` (respuesta correcta, explicación y los 5 primeros) y
+  `QuestionOptions` (las cuatro alternativas con su conteo). Con timer, `HostQuiz` cierra la pregunta solo al terminar
+  el tiempo y reintenta si el servidor aún no la da por vencida.
+- `podium-model.ts` (lógica pura: qué lugares existen, orden de revelado 3.º → 2.º → 1.º y tiempos) y `HostPodium`
+  (podio de los tres primeros y, debajo, el resto en orden descendente). Con `animate` revela por pasos y llama
+  `onDone` una vez al terminar; sin `animate` lo muestra todo de una vez (resultados guardados y recargas). Las
+  animaciones `animate-podium-rise` y `animate-podium-name` están en `styles.css`.
+- `HostRoomShell`: la sala del anfitrión a pantalla completa (cubre el menú del portal): encabezado con conectados, logo,
+  interruptor de tema, `FullscreenButton` (pantalla completa del dispositivo) y salir; debajo, a la izquierda
+  `leftAction` (cerrar la sala) y a la derecha `rightAction` (lo que hace avanzar). Lo usan el lobby, la pantalla de carga,
+  las preguntas, los resultados y el final.
+- `HostLoadingScreen`: mascota y barra sin mensaje. Al pulsar «Empezar» la barra llega siempre al 50 % y el resto lo
+  llenan las respuestas del servidor (empezar, estado de la sala, sala actual).
+- Cada pregunta se muestra sola `QUESTION_INTRO_SECONDS` (5) s, con `QuestionIntroBar`, antes de las alternativas; al
+  estudiante se le muestran «Preparado / En sus marchas / Listo / Vamos». El servidor guarda `question_started_at` 5 s en
+  el futuro (migración `live_question_intro`), así que el timer y los puntos no pierden esos segundos.
+- `QuestionOptions`: en pregunta abierta solo las alternativas; al cerrarla, cuántos eligió cada una con barra animada
+  (la más elegida llena la barra). `HostResultsView`: primero las respuestas (la explicación va en un modal con «Ver
+  explicación») y, con «Siguiente», `HostRankingView`: podio + resto en `FadingList` (se difuminan abajo y se aclaran al
+  hacer scroll) y ▲ animado para quien subió de puesto.
+- `HostFinishedView`: el podio animado y, **al terminar la animación**, avisa a los estudiantes de su puesto
+  (`reveal-final`; hasta entonces ven "calculando resultados") y recién entonces ofrece "Cerrar sala". Si el aviso falla
+  ofrece reintentar y no deja cerrar. Si ya se había avisado (el anfitrión recargó), no repite la animación.
+- `SavedRankingsList` y `SavedRankingDetail`: resultados finales guardados del anfitrión (lista y detalle con el podio sin
+  animar), en la página «Historial» del anfitrión (`/anfitrion/historial`). `refreshHostRoom` también refresca esa lista.
+- `use-room-leave-guard.ts`: mientras la sala está en marcha (y, al terminar, hasta avisar a los estudiantes) reduce el menú (`usePortalFocus`), pide confirmación al salir
+  por el menú (`useLeaveWarning`) y muestra el aviso del navegador al recargar o cerrar la pestaña (ese aviso no admite
+  texto propio). La sala sigue viva en el servidor: el anfitrión puede volver desde «Crear la sala».
+- `TopicPicker`, `RoomSetupModal` (usa `ModalForm`; el formulario no desactiva la validación nativa, así que sus
+  campos numéricos no llevan `min` ni `max`: la validación es de `room-setup.ts`) y `HostLobby` (el lobby, que se abre en su propia pestaña `/anfitrion/sala` al pulsar «Crear sala»: pantalla completa con el código copiable, «Esperando participantes» y un tachito para quitar a cada estudiante).
+- `LiveSettings` y `settings-rules.ts`: pestaña "En vivo" del admin (por colegio).
+- WhatsApp: siempre `whatsappUrl(mensaje)` de `config/business.ts`, que sale de `BUSINESS.whatsapp`, para cambiar el
+  número en un solo lugar.
+- Páginas: `pages/host/HostRoomsPage.tsx` (portal `/anfitrion`).
+
+Sección del estudiante (`/estudiante/en-vivo`, `pages/student/LivePage.tsx`; el menú muestra "En vivo" solo si la
+institución activó el modo, con `use-live-settings.ts`):
+
+- `live-code.ts`: da forma al código mientras se escribe (mayúsculas, guion solo tras la tercera, máximo 3 + 4) y valida
+  que esté completo. `JoinRoomForm` es el campo y el botón "Conectar"; los errores de entrada (código inexistente,
+  sala ya empezada, otro grupo, ya está en otra sala) salen en un modal informativo.
+- `ResumeRoomCard`: si el estudiante ya está en una sala al llegar (recargó o volvió desde otra sección) elige entre
+  "Volver a la sala" y "Salir definitivamente". Quien entra con el código en esa misma visita pasa directo.
+- `student-room-model.ts`: reductor puro del estado de la sala del estudiante y `studentView` (lobby, pregunta, espera,
+  resultado, calculando, final, cerrada). **Una sala solo avanza**: una respuesta vieja del servidor o un aviso repetido
+  nunca hacen retroceder la pantalla ni borran la respuesta ya enviada. `use-student-room.ts` lo une a Realtime y solo
+  abre el canal de la sala (`student-realtime.ts`).
+- `StudentRoom` (contenedor), `StudentQuestionView` (alternativas y cuenta regresiva; al elegir una ya no se cambia) y
+  `StudentRoomViews` (espera, "ya respondiste", resultado, puesto final y sala cerrada). Cada una lleva la mascota con su
+  mensaje; el resultado nunca dice cuántos estudiantes hay, solo su puesto.
+- `LiveTip` + `live-tips.ts` + `use-rotating-tip.ts`: consejos que rotan (sin repetir hasta agotarlos) en las esperas.
+  Insisten en responder rápido y bien y deben seguir siendo ciertos con las reglas de puntos.
+- Si el anfitrión pierde la conexión, un modal sin cierre ("La sala se cerró inesperadamente") ofrece salir y desaparece
+  solo si vuelve. El aviso al salir o recargar usa `useRoomLeaveGuard(active, STUDENT_LEAVE_WARNING)`.
+- **No uses `emphasized` de `MascotAdvice` con la mascota 3D**: escala el contenedor con CSS y el lienzo mide su tamaño ya
+  escalado (`getBoundingClientRect`), así que se dibuja demasiado grande y el contenedor recorta la cabeza. Para una
+  mascota más grande aumenta `size`. (`CoursePage` todavía usa `emphasized` y tiene ese recorte.)
 
 ## Utilidades (`lib/`)
 

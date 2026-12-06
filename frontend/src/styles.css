@@ -81,6 +81,21 @@ td { border-top: 1px solid #e2e8f0; padding: .85rem .75rem; font-size: .875rem; 
   --animate-mascot-think: mascot-think 1.2s ease-in-out infinite;
   /* Isla actual del modo ruta: flota suavemente con la mascota encima. */
   --animate-island-float: island-float 3.5s ease-in-out infinite;
+  /* Podio de una sala en vivo: el escalón sube desde abajo y el nombre con sus puntos aparece sobre él. */
+  --animate-podium-rise: podium-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-podium-name: podium-name 0.7s ease-out 0.35s both;
+  /* Pregunta de una sala en vivo: entra grande en el centro, sube a su lugar y recién entonces aparecen las alternativas. */
+  --animate-question-in: question-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  --animate-question-settle: question-settle 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-option-in: option-in 0.55s ease-out both;
+  @keyframes question-in { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes question-settle { from { transform: translateY(24vh) scale(1.12); } to { transform: none; } }
+  @keyframes option-in { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Quien sube de puesto entra desde abajo y rebota un poco al llegar. */
+  --animate-rank-up: rank-up 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.4s both;
+  @keyframes rank-up { from { transform: translateY(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes podium-rise { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+  @keyframes podium-name { from { transform: translateY(16px) scale(0.92); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes island-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
   @keyframes mascot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
   @keyframes mascot-happy {

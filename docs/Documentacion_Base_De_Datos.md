@@ -714,6 +714,7 @@ Migraciones: `20261013120000_student_invitations.sql` y `20261025120000_invitati
 | `code_hash` | `text` | No | — | Hash SHA-256 del código del link. |
 | `expires_at` | `timestamptz` | No | — | Vencimiento del link (7 días, nunca después del último día de acceso). |
 | `invited_by` | `uuid` | Sí | — | Administrador que invitó. |
+| `is_host` | `boolean` | No | `false` | Si es `true`, al aceptar se crea un anfitrión del modo en vivo (rol `host`, grupo en `live_hosts`, sin matrículas) en lugar de un estudiante. |
 | `created_at` | `timestamptz` | No | `now()` | Fecha de creación. |
 
 ### Relaciones
@@ -1236,6 +1237,77 @@ Configuración del ranking de un colegio, 1 a 1 con `colleges` (`college_id`, `O
 `{NIVEL,MEDALLAS,NOTA}`). Se crea con el colegio (trigger `colleges_create_ranking_settings`) y la
 migración la creó para los existentes. La API (`ranking`) devuelve los valores por defecto si no hay fila y
 la crea al guardar. RLS como `college_medal_settings`: lectura del admin y del propio colegio; escritura solo admin.
+
+### Modo en vivo: rol `host`, `public.college_live_settings` y `public.live_hosts`
+
+Migraciones: `20261201120000_live_host_role.sql` (valor `host` del enum `app_user_role`, en archivo
+aparte porque un valor nuevo de un enum no se puede usar en la misma transacción que lo crea) y
+`20261201120100_live_settings_and_hosts.sql`. El **Anfitrión** (`host`) dirige las salas del modo en vivo. Es un
+rol independiente: no entra en las reglas de jerarquía de profesor ni estudiante; solo el admin puede gestionarlo.
+Se crea por la invitación de estudiantes con `is_host = true` (ver `student_invitations`); su perfil no lleva
+matrículas en cursos.
+
+`college_live_settings` es la configuración del modo en vivo de un colegio, 1 a 1 con `colleges`
+(`college_id`, `ON DELETE CASCADE`): `enabled` (por defecto `false`), `lag_warning_students` (30), `max_students` (60),
+`max_points` (1000), `min_points` (100) y `seconds_to_min_points` (120). Constraints: los puntajes son múltiplos de 10,
+`max_points > min_points` y `max_students >= lag_warning_students`. Se crea con el colegio (trigger
+`colleges_create_live_settings`) y la migración la creó para los existentes. La API (`live-room`) devuelve los
+valores por defecto si no hay fila y la crea al guardar. RLS como `college_ranking_settings`: lectura del admin y del
+propio colegio; escritura solo admin.
+
+`live_hosts` guarda el grupo (`teacher_id`, `ON DELETE SET NULL`) de cada anfitrión (`host_id`, clave primaria,
+`ON DELETE CASCADE` desde `profiles`). De ese profesor salen los temas y los alumnos que pueden unirse a sus salas.
+No es una relación de jerarquía: el profesor no ve ni gestiona al anfitrión. RLS: lectura del admin y del propio
+anfitrión; sin políticas de escritura (solo `service_role`).
+
+### Modo en vivo: salas y ranking final
+
+Migración `20261201120200_live_rooms.sql`. Los clientes no leen ni escriben estas tablas (RLS activado sin
+políticas y sin permisos para `anon` ni `authenticated`): todo pasa por la Edge Function `live-room` con
+`service_role`, para que la respuesta correcta no llegue al navegador antes de cerrar la pregunta.
+
+Tablas de la sala, todas `UNLOGGED` (más rápidas de escribir; una caída del servidor cierra las salas abiertas) y
+borradas 7 días después de crearse (`edge_live_purge_old_rooms()`, cron `purge-old-live-rooms` a las 03:17):
+
+- `live_rooms`: la sala. `code` (`AAA-1234`: letras sin I, L, O y dígitos sin 0 ni 1; único entre salas activas),
+  `host_id`, `college_id`, `topic_id` (`ON DELETE SET NULL`) y `topic_name`, `question_count`, `timer_seconds`
+  (null = sin límite; 5 a 3600), una copia de la configuración del colegio al crearla (`max_points`, `min_points`,
+  `seconds_to_min_points`, `max_students`, `lag_warning_students`; un cambio posterior no afecta a una sala en curso),
+  `status`, `current_position`, `question_started_at` y las marcas `started_at`, `finished_at`, `revealed_at`
+  (el anfitrión terminó el podio y los estudiantes ya ven su puesto) y `closed_at`.
+  Estados: `lobby` → `question` → `closing` (la pregunta ya no acepta respuestas y se calculan los puntos) →
+  `results` → `question` … → `finished` → `closed`. Índices únicos parciales: un código por sala activa
+  (`live_rooms_active_code_unique`) y una sala activa por anfitrión (`live_rooms_host_active_unique`; una sala
+  `finished` cuenta hasta que se cierra).
+- `live_room_questions`: copia de las preguntas sorteadas, en el orden en que todos las responden
+  (clave `room_id, position`), con la respuesta correcta y la explicación.
+- `live_room_players`: estudiantes dentro (`room_id, player_id`), con `display_name`, `points` y `correct_count`.
+  Antes de empezar, salir borra la fila; ya empezada, marca `left_at` y los puntos se conservan.
+- `live_room_answers`: una respuesta por jugador y pregunta (`room_id, position, player_id`) con `is_correct`,
+  `elapsed_ms` (reloj del servidor) y `points` (0 hasta que el anfitrión cierra la pregunta).
+
+Resultado final, tablas normales y permanentes: `live_rankings` (una fila por sala terminada: anfitrión, colegio,
+código, tema, número de preguntas, timer y número de estudiantes; `ON DELETE CASCADE` desde el anfitrión y el
+colegio) y `live_ranking_entries` (todos los estudiantes con `position`, `display_name`, `points` y
+`correct_count`; `player_id` pasa a null si se borra al estudiante, y el nombre y los puntos se conservan).
+Orden del ranking: más puntos, luego más aciertos, luego quien entró antes.
+
+**Realtime.** Los eventos salen por canales privados con `realtime.send` (`edge_live_broadcast`). Las políticas de
+`realtime.messages` (`private.can_use_live_topic`) permiten escuchar `live-room:<sala>` al anfitrión y a los
+estudiantes dentro, y `live-room-host:<sala>` solo al anfitrión; los clientes solo pueden marcar presencia en el
+primero. Eventos de `live-room:<sala>`: `question_opened`, `question_closed`, `room_finished`, `final_revealed` y
+`room_closed`. Eventos de `live-room-host:<sala>`: `player_joined`, `player_left` y `answer_counts`.
+
+Funciones (`SECURITY DEFINER`, solo `service_role`): `edge_live_create_room`, `edge_live_join_room`,
+`edge_live_leave_room`, `edge_live_start_room`, `edge_live_submit_answer`, `edge_live_answer_counts`,
+`edge_live_lock_question`, `edge_live_apply_points`, `edge_live_next_question`, `edge_live_reveal_final`,
+`edge_live_close_room`, `edge_live_broadcast` y `edge_live_purge_old_rooms`. Cada transición bloquea la fila de la
+sala, así que dos pedidos simultáneos (por ejemplo, dos cierres de pregunta) no se pisan.
+`edge_live_submit_answer` usa un bloqueo exclusivo y emite el aviso `answer_counts` al anfitrión dentro de la misma
+transacción: las respuestas de una sala se cuentan una tras otra y los avisos salen exactos y en orden (con un
+bloqueo compartido, dos respuestas simultáneas contaban sin verse y los avisos salían repetidos y saltados). Las
+salas distintas no se bloquean entre sí. Los errores se lanzan como
+`raise exception '<código>'` y la Edge Function los traduce.
 
 ### public.ranking_type y public.cache_ranking
 

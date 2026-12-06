@@ -8,6 +8,8 @@ export interface Invitation {
   college_name: string | null;
   teacher_id: string | null;
   teacher_name: string | null;
+  /** Será anfitrión del modo en vivo en lugar de estudiante. */
+  is_host: boolean;
   access_valid_from: string;
   access_valid_until: string;
   expires_at: string;
@@ -17,6 +19,7 @@ export interface CreateInvitationBody {
   email: string;
   /** Grupo fijado por el administrador; si falta, el estudiante lo elige. */
   teacher_id?: string;
+  is_host?: boolean;
   access_valid_from: string;
   access_valid_until: string;
 }
@@ -27,6 +30,8 @@ export interface StudentInvitation {
   teacher_name: string | null;
   college_id: string | null;
   college_name: string | null;
+  /** La cuenta será de anfitrión del modo en vivo: inicia sesión por su propio portal. */
+  is_host: boolean;
   access_valid_from: string;
   access_valid_until: string;
   expires_at: string;

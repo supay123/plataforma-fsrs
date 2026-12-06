@@ -79,12 +79,11 @@ para adultos, nunca infantil, y conservar la seriedad de un SaaS. Referencia vis
   tokens en `styles.css`, paleta en `src/lib/theme/palette.ts`). Detalle de tokens,
   utilidades y layout en
   [docs/Componentes_Reutilizables.md](docs/Componentes_Reutilizables.md).
-- **Login y registro** (`AuthLayout dark`): usan Chancón con los colores centralizados
+- **Login, registro, invitación, renovación y nueva contraseña** (`AuthLayout dark`): usan Chancón con los colores centralizados
   (`bg-base`, `bg-blocks`, `primary`), así que cambian con el tema de la institución y
   con el interruptor claro/oscuro.
 - **Home y páginas públicas**: colores **fijos** (SaaS oscuro con `slate`/`emerald`; no siguen
-  el tema). Ya usan las fuentes nuevas (Archivo + Plus Jakarta Sans). Invitación, nueva
-  contraseña y renovación siguen con su aspecto claro actual, pendientes de indicación.
+  el tema). Ya usan las fuentes nuevas (Archivo + Plus Jakarta Sans).
 
 **El estilo es universal.** Todos los componentes de una zona usan el mismo estilo; no se
 inventa otro marco. Cualquier excepción a esta regla se conversa con el usuario antes de

@@ -5,7 +5,7 @@ import { useAuth } from "../features/auth/AuthProvider";
 import { studentAccess } from "../lib/student-access";
 import type { AppRole } from "../types/contracts";
 
-const home: Record<AppRole, string> = { admin: "/admin", teacher: "/profesor", student: "/estudiante" };
+const home: Record<AppRole, string> = { admin: "/admin", teacher: "/profesor", student: "/estudiante", host: "/anfitrion" };
 /** allowExpired: la página también la ve un estudiante con el plan vencido (renovación). */
 export function RoleGuard({ role, children, allowExpired = false }: { role: AppRole; children: ReactNode; allowExpired?: boolean }) {
   const { loading, profile } = useAuth();

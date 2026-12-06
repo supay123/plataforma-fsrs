@@ -35,6 +35,8 @@ interface MascotAdviceProps {
   emphasized?: boolean;
   /** Dentro de una tarjeta: la mascota asoma por la esquina inferior izquierda y el globo queda a su lado. El contenedor debe ser `relative overflow-hidden`. */
   peeking?: boolean;
+  /** Sin globo: la mascota con el mensaje debajo, centrado y sin borde ni fondo. */
+  bare?: boolean;
   className?: string;
 }
 
@@ -58,16 +60,16 @@ function useSpeakingWhileTextChanges(bubble: React.RefObject<HTMLDivElement | nu
 }
 
 /** La mascota con un globo de diálogo del tamaño de su texto; la colita apunta a la boca y la mascota "habla" al cambiar el mensaje. */
-export function MascotAdvice({ children, mood, event, eventKey, gaze, tone = "neutral", actions, size = 64, emphasized = false, peeking = false, className }: MascotAdviceProps) {
+export function MascotAdvice({ children, mood, event, eventKey, gaze, tone = "neutral", actions, size = 64, emphasized = false, peeking = false, bare = false, className }: MascotAdviceProps) {
   const bubble = useRef<HTMLDivElement>(null);
   const speaking = useSpeakingWhileTextChanges(bubble);
   const mascot = <PracticeMascot mood={mood} event={event} eventKey={eventKey} gaze={gaze} speaking={speaking} size={size} />;
-  return <div className={clsx("flex items-end", peeking ? "relative pr-4 sm:pr-5" : "gap-4", className)} style={peeking ? { paddingLeft: PEEKING_LEFT_INSET + size + 16 } : undefined}>
+  return <div className={clsx(bare ? "flex flex-col items-center gap-3" : "flex items-end", !bare && (peeking ? "relative pr-4 sm:pr-5" : "gap-4"), className)} style={peeking ? { paddingLeft: PEEKING_LEFT_INSET + size + 16 } : undefined}>
     {peeking
       ? <div className="absolute bottom-0" style={{ left: PEEKING_LEFT_INSET }}>{mascot}</div>
       : <div className={clsx("mb-1 shrink-0 origin-bottom transition-transform duration-300 ease-out", emphasized && "scale-125")}>{mascot}</div>}
-    <div ref={bubble} role="status" className={clsx("relative min-w-0 max-w-full rounded-3xl border-2 px-5 py-3 text-sm", peeking && "mb-1 rounded-bl-md", BUBBLE_TONE[tone])}>
-      <span aria-hidden className={clsx("absolute -left-[7px] size-3 rotate-45 border-b-2 border-l-2 bg-inherit", peeking ? "bottom-[3px]" : "bottom-4")} style={{ borderColor: "inherit" }} />
+    <div ref={bubble} role="status" className={bare ? "min-w-0 max-w-md text-center text-lg font-semibold text-fg" : clsx("relative min-w-0 max-w-full rounded-3xl border-2 px-5 py-3 text-sm", peeking && "mb-1 rounded-bl-md", BUBBLE_TONE[tone])}>
+      {!bare && <span aria-hidden className={clsx("absolute -left-[7px] size-3 rotate-45 border-b-2 border-l-2 bg-inherit", peeking ? "bottom-[3px]" : "bottom-4")} style={{ borderColor: "inherit" }} />}
       <div className="min-w-0 wrap-break-word">{children}</div>
       {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

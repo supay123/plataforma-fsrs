@@ -20,10 +20,10 @@ export function RenewPage() {
   if (!profile) return null;
   const expired = studentAccess(profile).state === "expired";
 
-  return <AuthLayout wide cover={{ title: "Sigue avanzando", description: "Renueva tu plan y vuelve a practicar justo donde te quedaste." }}>
+  return <AuthLayout dark wide cover={{ title: "Sigue avanzando", description: "Renueva tu plan y vuelve a practicar justo donde te quedaste." }}>
     <div className="mb-4">
-      <h1 className="text-2xl font-bold">Renueva tu plan</h1>
-      <p className="mt-2 text-sm text-slate-600">
+      <h1 className="type-display text-2xl">Renueva tu plan</h1>
+      <p className="mt-2 text-sm text-fg-muted">
         {expired
           ? <>Tu plan venció el <strong>{formatDay(profile.access_valid_until)}</strong>. Renuévalo para volver a practicar.</>
           : <>Tu plan vence el <strong>{formatDay(profile.access_valid_until)}</strong>. Los meses que pagues se suman al final.</>}
@@ -34,8 +34,8 @@ export function RenewPage() {
       onPaid={() => void refreshProfile().then(() => navigate("/estudiante", { replace: true }))} />
     <div className="mt-6 text-center text-sm">
       {expired
-        ? <button type="button" className="font-semibold text-slate-600 hover:text-slate-900" onClick={() => void logout()}>Salir</button>
-        : <Link className="font-semibold text-indigo-600 hover:text-indigo-800" to="/estudiante">Volver a mi aprendizaje</Link>}
+        ? <button type="button" className="font-semibold text-fg-muted hover:text-fg" onClick={() => void logout()}>Salir</button>
+        : <Link className="font-semibold text-primary-text hover:text-fg" to="/estudiante">Volver a mi aprendizaje</Link>}
     </div>
   </AuthLayout>;
 }

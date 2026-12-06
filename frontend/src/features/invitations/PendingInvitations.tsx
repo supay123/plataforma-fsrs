@@ -64,7 +64,7 @@ export function PendingInvitations() {
         return <li key={invitation.id} className="grid gap-2 rounded-xl border-2 border-line p-3 text-sm">
           <div className="flex items-start justify-between gap-2">
             <strong className="break-all text-fg">{invitation.email}</strong>
-            <Badge tone={expired ? "warning" : "success"}>{expired ? "Vencida" : "Pendiente"}</Badge>
+            <span className="flex shrink-0 flex-wrap justify-end gap-1">{invitation.is_host && <Badge>Anfitrión</Badge>}<Badge tone={expired ? "warning" : "success"}>{expired ? "Vencida" : "Pendiente"}</Badge></span>
           </div>
           <p className="text-fg-muted">{groupLabel(invitation)} · Acceso del {formatDay(invitation.access_valid_from)} al {formatDay(invitation.access_valid_until)}</p>
           <p className="text-xs text-fg-muted">{expired ? "El link venció" : "El link vence"} el {formatDate(invitation.expires_at)}.</p>

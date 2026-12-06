@@ -22,11 +22,13 @@ const portal = {
   admin: { label: "Administrador", path: "/admin" },
   teacher: { label: "Profesor", path: "/profesor" },
   student: { label: "Estudiante", path: "/estudiante" },
+  host: { label: "Anfitrión", path: "/anfitrion" },
 } as const;
 const covers: Record<AppRole, AuthCover> = {
   admin: { title: "Todo tu colegio en un solo lugar", description: "Gestiona colegios, profesores y estudiantes desde un mismo panel." },
   teacher: { title: "Enseña con datos, no con suposiciones", description: "Arma tus cursos, importa tus preguntas y sigue el avance de cada estudiante." },
   student: { title: "Repasa justo antes de olvidar", description: "Chancón programa cada pregunta con repaso espaciado para que estudies menos y recuerdes más." },
+  host: { title: "Dirige tus salas en vivo", description: "Abre una sala, comparte el código y mira cómo responden tus estudiantes en tiempo real." },
 };
 
 // La mascota mira hacia el campo que se está llenando (el de arriba a un lado, el de abajo al otro).
@@ -41,6 +43,8 @@ export function LoginPage({ role }: { role: AppRole }) {
   const [error, setError] = useState("");
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema) });
+  // Estudiantes y anfitriones entran con su correo; administradores y profesores, con su código.
+  const emailLogin = role === "student" || role === "host";
   const access = auth.profile?.role === "student" ? studentAccess(auth.profile).state : "active";
   if (!auth.loading && auth.profile?.is_active && access === "expired") return <Navigate to="/estudiante/renovar" replace />;
   if (!auth.loading && auth.profile?.is_active && access === "active") return <Navigate to={portal[auth.profile.role].path} replace />;
@@ -58,7 +62,7 @@ export function LoginPage({ role }: { role: AppRole }) {
             event={error ? "wrong" : searchParams.get("pago") === "confirmado" || searchParams.get("invitacion") === "aceptada" ? "streak" : "rest"}
             gaze={focusedField === "code" ? CODE_FIELD_GAZE : focusedField === "password" ? PASSWORD_FIELD_GAZE : null} />}
           <h1 className="type-display text-2xl">Acceso de {portal[role].label}</h1>
-          <p className="mt-2 text-sm text-fg-muted">{role === "student" ? "Ingresa con tu correo, o con el código que te dio tu institución." : "Ingresa con el código entregado por la institución."}</p>
+          <p className="mt-2 text-sm text-fg-muted">{emailLogin ? "Ingresa con tu correo, o con el código que te dio tu institución." : "Ingresa con el código entregado por la institución."}</p>
           <form onSubmit={submit} onFocus={(event) => setFocusedField(event.target.getAttribute("name"))} onBlur={() => setFocusedField(null)} className="mt-6 grid gap-4">
             {(searchParams.get("acceso") === "vencido" || access === "not_started") &&
               <Alert tone="error">Tu periodo de acceso todavía no empieza. Consulta con tu institución.</Alert>}
@@ -69,10 +73,12 @@ export function LoginPage({ role }: { role: AppRole }) {
             {searchParams.get("invitacion") === "aceptada" && !error &&
               <Alert tone="success">Tu cuenta está lista. Ingresa con tu correo y tu contraseña.</Alert>}
             {error && <Alert tone="error">{error}</Alert>}
-            <Field label={role === "student" ? "Correo" : "Código"} error={errors.code?.message}><Input autoComplete="username" icon={role === "student" ? <Mail size={20} /> : <User size={20} />} placeholder={role === "student" ? "tu@correo.com" : "Tu código"} {...register("code")} /></Field>
+            <Field label={emailLogin ? "Correo" : "Código"} error={errors.code?.message}><Input autoComplete="username" icon={emailLogin ? <Mail size={20} /> : <User size={20} />} placeholder={emailLogin ? "tu@correo.com" : "Tu código"} {...register("code")} /></Field>
             <Field label="Contraseña" error={errors.password?.message}><PasswordInput autoComplete="current-password" icon={<LockKeyhole size={20} />} placeholder="Contraseña" {...register("password")} /></Field>
             <Button disabled={isSubmitting}>{isSubmitting ? "Ingresando…" : "Ingresar"}</Button>
-            <button type="button" className="text-sm font-semibold text-primary-text hover:text-fg" onClick={() => { setError(""); setRecovering(true); }}>¿Olvidaste tu contraseña?</button>
+            {role === "host"
+              ? <p className="text-center text-sm text-fg-muted">¿Olvidaste tu contraseña? Pídele a tu institución que la restablezca.</p>
+              : <button type="button" className="text-sm font-semibold text-primary-text hover:text-fg" onClick={() => { setError(""); setRecovering(true); }}>¿Olvidaste tu contraseña?</button>}
             {role === "student" && <p className="text-center text-sm text-fg-muted">¿No tienes una cuenta? <Link className="font-semibold text-primary-text hover:text-fg" to="/estudiante/sign-up">Regístrate</Link></p>}          </form>
         </>}
   </AuthLayout>;

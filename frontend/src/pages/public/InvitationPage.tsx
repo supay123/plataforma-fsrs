@@ -6,7 +6,8 @@ import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { AuthLayout } from "../../components/layout/AuthLayout";
-import { Button, Field, Input, PasswordInput, Select, Spinner } from "../../components/ui";
+import { Button, Field, Input, PasswordInput, Select } from "../../components/ui";
+import { Skeleton } from "../../components/ui/skeleton";
 import { useToast } from "../../components/ui/use-toast";
 import { DOCUMENT_TYPES } from "../../features/complaints/model";
 import { acceptStudentInvitation, checkStudentInvitation, type StudentInvitation } from "../../features/invitations/api";
@@ -29,11 +30,20 @@ const schema = z.object({
   .refine(passwordsMatch, passwordMismatchIssue);
 type Values = z.infer<typeof schema>;
 
+function FormSkeleton() {
+  return <div role="status" aria-busy="true" aria-label="Cargando" className="grid gap-4">
+    <Skeleton height={32} width="14rem" />
+    <Skeleton height={40} />
+    <div className="grid gap-4 sm:grid-cols-2">{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} height={48} rounded="2xl" />)}</div>
+    <Skeleton height={48} rounded="2xl" />
+  </div>;
+}
+
 function InvalidInvitation() {
   return <div className="grid justify-items-center gap-3 text-center">
-    <h1 className="text-2xl font-bold">Esta invitación no es válida</h1>
-    <p className="text-sm text-slate-600">El link no es válido, ya se usó o venció. Pide al administrador de tu institución que te la reenvíe.</p>
-    <Link to="/estudiante/login" className="mt-2 font-semibold text-indigo-600 hover:text-indigo-800">Ir al inicio de sesión</Link>
+    <h1 className="type-display text-2xl">Esta invitación no es válida</h1>
+    <p className="text-sm text-fg-muted">El link no es válido, ya se usó o venció. Pide al administrador de tu institución que te la reenvíe.</p>
+    <Link to="/estudiante/login" className="mt-2 font-semibold text-primary-text hover:text-fg">Ir al inicio de sesión</Link>
   </div>;
 }
 
@@ -79,7 +89,7 @@ function AcceptForm({ code, invitation, onInvalid }: { code: string; invitation:
         password: values.password,
         accepted_terms: values.accepted_terms,
       });
-      navigate("/estudiante/login?invitacion=aceptada", { replace: true });
+      navigate(`${invitation.is_host ? "/anfitrion" : "/estudiante"}/login?invitacion=aceptada`, { replace: true });
     } catch (reason) {
       const error = await normalizeError(reason);
       if (error.code === "invalid_invitation") return onInvalid();
@@ -94,13 +104,13 @@ function AcceptForm({ code, invitation, onInvalid }: { code: string; invitation:
   });
 
   return <>
-    <h1 className="text-2xl font-bold">Crea tu cuenta</h1>
-    <p className="mt-2 text-sm text-slate-600">{inviter ? `${inviter} te invitó` : "Te invitaron"} a Chancón. Tu acceso es del {formatDay(invitation.access_valid_from)} al {formatDay(invitation.access_valid_until)}.</p>
+    <h1 className="type-display text-2xl">Crea tu cuenta</h1>
+    <p className="mt-2 text-sm text-fg-muted">{inviter ? `${inviter} te invitó` : "Te invitaron"} a Chancón. Tu acceso es del {formatDay(invitation.access_valid_from)} al {formatDay(invitation.access_valid_until)}.</p>
     <form onSubmit={submit} className="mt-6 grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Correo electrónico" hideLabel><Input variant="soft" icon={<Mail size={20} />} readOnly value={invitation.email} className="cursor-default read-only:text-slate-500 read-only:focus:border-indigo-100 read-only:focus:bg-indigo-50/50 read-only:focus:ring-0" /></Field>
+        <Field label="Correo electrónico" hideLabel><Input variant="soft" icon={<Mail size={20} />} readOnly value={invitation.email} className="cursor-default read-only:text-fg-muted portal:read-only:focus:border-line-strong portal:read-only:focus:bg-sunken" /></Field>
         {invitation.teacher_id
-          ? <Field label="Grupo" hideLabel><Input variant="soft" icon={<Users size={20} />} readOnly value={invitation.teacher_name ?? ""} className="cursor-default read-only:text-slate-500 read-only:focus:border-indigo-100 read-only:focus:bg-indigo-50/50 read-only:focus:ring-0" /></Field>
+          ? <Field label="Grupo" hideLabel><Input variant="soft" icon={<Users size={20} />} readOnly value={invitation.teacher_name ?? ""} className="cursor-default read-only:text-fg-muted portal:read-only:focus:border-line-strong portal:read-only:focus:bg-sunken" /></Field>
           : <Field label="Grupo" hideLabel error={teacherError}>
             <Select variant="soft" icon={<Users size={20} />} value={teacherId} disabled={!teachers.data} onChange={(event) => { setTeacherId(event.target.value); setTeacherError(""); }}>
               <option value="">{teachers.isPending ? "Cargando grupos…" : teachers.isError ? "No se pudieron cargar los grupos" : "Selecciona tu grupo"}</option>
@@ -118,11 +128,11 @@ function AcceptForm({ code, invitation, onInvalid }: { code: string; invitation:
         <Field label="Repite tu contraseña" hideLabel error={errors.password_confirmation?.message}><PasswordInput variant="soft" icon={<LockKeyhole size={20} />} placeholder="Repite tu contraseña" autoComplete="new-password" {...register("password_confirmation")} /></Field>
       </div>
       {(password || passwordConfirmation) && <PasswordChecklist password={password} />}
-      <label className="flex items-start gap-2 text-sm text-slate-700">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-indigo-600" {...register("accepted_terms")} />
-        <span>Acepto los <Link className="font-semibold text-indigo-600 hover:text-indigo-800" to="/terminos" target="_blank">términos y condiciones</Link> y la <Link className="font-semibold text-indigo-600 hover:text-indigo-800" to="/privacidad" target="_blank">política de privacidad</Link>.</span>
+      <label className="flex items-start gap-2 text-sm text-fg-muted">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" {...register("accepted_terms")} />
+        <span>Acepto los <Link className="font-semibold text-primary-text hover:text-fg" to="/terminos" target="_blank">términos y condiciones</Link> y la <Link className="font-semibold text-primary-text hover:text-fg" to="/privacidad" target="_blank">política de privacidad</Link>.</span>
       </label>
-      {errors.accepted_terms && <span className="text-xs text-rose-600">{errors.accepted_terms.message}</span>}
+      {errors.accepted_terms && <span className="text-xs text-danger-text">{errors.accepted_terms.message}</span>}
       <Button disabled={isSubmitting}>{isSubmitting ? "Creando tu cuenta…" : "Crear mi cuenta"}</Button>
     </form>
   </>;
@@ -149,11 +159,11 @@ export function InvitationPage() {
     if (failed) toast.error(check.error.message);
   }, [failed, check.error, toast]);
 
-  return <AuthLayout wide={!invalid && Boolean(check.data)} cover={{ title: "Tu grupo te espera", description: "Completa tu registro y empieza a practicar con las preguntas de tu profesor." }}>
+  return <AuthLayout dark wide={!invalid && Boolean(check.data)} cover={{ title: "Tu grupo te espera", description: "Completa tu registro y empieza a practicar con las preguntas de tu profesor." }}>
     {invalid
       ? <InvalidInvitation />
       : failed
         ? <Button type="button" className="w-full" onClick={() => void check.refetch()}>Reintentar</Button>
-        : check.data ? <AcceptForm code={code} invitation={check.data} onInvalid={() => setUsedOrInvalid(true)} /> : <Spinner />}
+        : check.data ? <AcceptForm code={code} invitation={check.data} onInvalid={() => setUsedOrInvalid(true)} /> : <FormSkeleton />}
   </AuthLayout>;
 }

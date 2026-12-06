@@ -6,7 +6,7 @@ import { BUSINESS } from "../../config/business";
 import { Logo } from "./Logo";
 
 const columns = [
-  { title: "Producto", links: [{ to: "/estudiante/login", label: "Ingreso de estudiantes" }, { to: "/profesor/login", label: "Ingreso de profesores" }, { to: "/admin/login", label: "Ingreso de administradores" }] },
+  { title: "Producto", links: [{ to: "/estudiante/login", label: "Ingreso de estudiantes" }, { to: "/profesor/login", label: "Ingreso de profesores" }, { to: "/anfitrion/login", label: "Ingreso de anfitriones" }, { to: "/admin/login", label: "Ingreso de administradores" }] },
   { title: "Legal", links: [{ to: "/terminos", label: "Términos y condiciones" }, { to: "/privacidad", label: "Política de privacidad" }, { to: "/reembolsos", label: "Política de reembolsos" }] },
 ];
 

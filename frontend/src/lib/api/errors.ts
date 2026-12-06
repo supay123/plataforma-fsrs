@@ -74,6 +74,16 @@ const translatedMessages: Record<string, string> = {
   ranking_category_disabled: "Esta categoría del ranking no está disponible.",
   ranking_cache_not_found: "El ranking venció. Actualízalo para verlo de nuevo.",
   invalid_evidence: "Solo se aceptan imágenes o archivos PDF como evidencia.",
+  live_disabled: "Esta opción ya no está disponible.",
+  host_without_group: "Tu cuenta todavía no tiene un grupo asignado. Consulta con tu institución.",
+  host_has_active_room: "Ya tienes una sala abierta.",
+  topic_not_available: "Ese tema ya no está disponible. Elige otro.",
+  not_enough_questions: "Ese tema no tiene suficientes preguntas activas.",
+  invalid_question_count: "El número de preguntas debe ser al menos 1.",
+  no_players: "Todavía no hay estudiantes en la sala.",
+  too_many_students: "Hay más estudiantes en la sala que el máximo permitido.",
+  room_not_found: "La sala ya no está disponible.",
+  invalid_state: "La sala ya no está en un estado que permita esa acción. Actualiza la pantalla.",
 };
 
 export async function normalizeError(error: unknown): Promise<AppError> {
