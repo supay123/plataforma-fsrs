@@ -10,7 +10,7 @@ import type { PlayerResult } from "./realtime-core";
 const MASCOT_SIZE = 90;
 
 /** Pantalla de espera: la mascota con su mensaje, un consejo que rota y, si hace falta, un botón. */
-export function StudentWaitingView({ children, mood = "idle", event, eventKey, onLeave, leaving }: { children: ReactNode; mood?: "idle" | "happy" | "thinking"; event?: "correct" | "loading"; eventKey?: number; onLeave?: () => void; leaving?: boolean }) {
+export function StudentWaitingView({ children = "", mood = "idle", event, eventKey, onLeave, leaving }: { children?: ReactNode; mood?: "idle" | "happy" | "thinking"; event?: "correct" | "loading"; eventKey?: number; onLeave?: () => void; leaving?: boolean }) {
   return <div className="grid justify-items-center gap-6 py-6">
     <MascotAdvice bare mood={mood} event={event} eventKey={eventKey} size={MASCOT_SIZE}>{children}</MascotAdvice>
     <LiveTip />
@@ -19,7 +19,7 @@ export function StudentWaitingView({ children, mood = "idle", event, eventKey, o
 }
 
 /** Ya respondió: dice qué eligió y espera a que el anfitrión cierre la pregunta. Sin consejo ni botón de salida. */
-export function StudentAnsweredView({ option, position, leaving }: { option: AnswerOption | null; position: number; leaving: boolean }) {
+export function StudentAnsweredView({ option, position }: { option: AnswerOption | null; position: number }) {
   return <div className="grid justify-items-center gap-6 py-6">
     <MascotAdvice bare mood="thinking" event="loading" eventKey={position} size={MASCOT_SIZE}>
       {option ? `Elegiste la ${option}. ` : ""}Espera a que la pregunta finalice para ver tus resultados.

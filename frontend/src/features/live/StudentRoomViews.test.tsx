@@ -20,13 +20,13 @@ describe("pantallas del estudiante", () => {
   });
 
   it("ya respondió: dice qué eligió y que espere a que la pregunta finalice", () => {
-    render(<StudentAnsweredView option="B" position={2} leaving={false} />);
+    render(<StudentAnsweredView option="B" position={2} />);
     expect(screen.getByText(/Elegiste la B\. Espera a que la pregunta finalice para ver tus resultados\./)).toBeInTheDocument();
     expect(screen.queryByText("Consejo")).not.toBeInTheDocument();
   });
 
   it("respondió pero no alcanzó a enviarse: no inventa una alternativa", () => {
-    render(<StudentAnsweredView option={null} position={2} leaving={false} />);
+    render(<StudentAnsweredView option={null} position={2} />);
     expect(screen.queryByText(/Elegiste/)).not.toBeInTheDocument();
     expect(screen.getByText(/Espera a que la pregunta finalice/)).toBeInTheDocument();
   });

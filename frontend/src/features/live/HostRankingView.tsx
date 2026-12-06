@@ -4,7 +4,7 @@ import { placesClimbed } from "./quiz-model";
 
 /** El ranking tras una pregunta: todos los estudiantes en una línea cada uno, con su posición,
    nombre y puntos animados. Quien subió de puesto muestra cuántos puestos escaló. */
-export function HostRankingView({ ranking, previousRanking }: { ranking: ResultRankingRow[]; previousRanking?: ResultRankingRow[] }) {
+export function HostRankingView({ ranking, previousRanking }: { ranking: ResultRankingRow[]; previousRanking?: ResultRankingRow[] | null }) {
   if (ranking.length === 0) return <p className="text-center text-fg-muted">Todavía no hay puntos.</p>;
 
   const previousByPosition = previousRanking ? Object.fromEntries(previousRanking.map((row) => [row.position, row])) : {};

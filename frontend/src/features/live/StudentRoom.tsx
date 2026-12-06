@@ -63,7 +63,7 @@ export function StudentRoom({ room, userId, onLeft }: { room: RoomSummary; userI
       case "loading": return <div role="status" aria-busy="true" aria-label="Cargando la sala" className="grid gap-6"><Skeleton height={120} rounded="2xl" /><Skeleton height={200} rounded="2xl" /></div>;
       case "lobby": return <StudentWaitingView mood="happy" onLeave={confirmLeave} leaving={leave.isPending} />;
       case "question": return model.question && <StudentQuestionView key={model.position} question={model.question} questionCount={model.questionCount} timerSeconds={model.timerSeconds} startsAt={startsAt} endsAt={endsAt} onAnswer={(option) => void answer(option)} />;
-      case "waiting": return <StudentAnsweredView option={model.myAnswer} position={model.position} leaving={leave.isPending} />;
+      case "waiting": return <StudentAnsweredView option={model.myAnswer} position={model.position} />;
       case "result": return model.result && <StudentResultView result={model.result} position={model.position} />;
       case "calculating": return <StudentWaitingView mood="thinking" event="loading" eventKey={model.position} onLeave={confirmLeave} leaving={leave.isPending}>Calculando los resultados finales…</StudentWaitingView>;
       case "final": return model.final && <StudentFinalView final={model.final} onLeave={() => leave.mutate()} leaving={leave.isPending} />;
