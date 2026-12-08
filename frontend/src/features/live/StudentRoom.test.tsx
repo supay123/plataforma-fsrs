@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PortalModeContext, type PortalModeApi } from "../../components/layout/portal-mode";
+import { CurtainProvider } from "../../components/ui/curtain";
 import { ModalProvider } from "../../components/ui/modal";
 import { ToastProvider } from "../../components/ui/toast";
 import { AppError } from "../../lib/api/errors";
@@ -23,7 +24,7 @@ function show(current: StudentRoomModel, error: Error | null = null) {
   mocks.useStudentRoom.mockReturnValue({ model: current, dispatch, connection: "connected", error });
   const portal: PortalModeApi = { setFocus: vi.fn(), setLeaveWarning: vi.fn() };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ToastProvider><ModalProvider><PortalModeContext.Provider value={portal}><StudentRoom room={room} userId="me" onLeft={onLeft} /></PortalModeContext.Provider></ModalProvider></ToastProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ToastProvider><ModalProvider><PortalModeContext.Provider value={portal}><CurtainProvider><StudentRoom room={room} userId="me" onLeft={onLeft} /></CurtainProvider></PortalModeContext.Provider></ModalProvider></ToastProvider></QueryClientProvider>);
   return { dispatch, onLeft, portal };
 }
 
@@ -31,9 +32,9 @@ describe("StudentRoom", () => {
   afterEach(cleanup);
   beforeEach(() => { mocks.submitAnswer.mockReset(); mocks.leaveRoom.mockReset(); mocks.useStudentRoom.mockReset(); mocks.submitAnswer.mockResolvedValue({ status: "recorded" }); mocks.leaveRoom.mockResolvedValue({ status: "left" }); });
 
-  it("mientras carga muestra un esqueleto", () => {
+  it("mientras carga baja el telón", () => {
     show(initialStudentRoom);
-    expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Cargando" })).toBeInTheDocument();
   });
 
   it("antes de empezar: mascota feliz que espera al dueño de la sala, con un consejo", () => {
@@ -60,13 +61,13 @@ describe("StudentRoom", () => {
     expect(dispatch).not.toHaveBeenCalledWith({ type: "answer_failed" });
   });
 
-  it("si la pregunta ya había cerrado, no reintenta ni avisa de error: espera el resultado", async () => {
+  it("si la pregunta ya había cerrado, la respuesta no cuenta y no se muestra como error", async () => {
     const user = userEvent.setup();
     mocks.submitAnswer.mockRejectedValue(new AppError("question_closed", "La pregunta ya no acepta respuestas."));
     const { dispatch } = show(model({ status: "question", question }));
     await user.click(screen.getByRole("button", { name: /Alternativa A:\s*Medio/ }));
     await waitFor(() => expect(mocks.submitAnswer).toHaveBeenCalled());
-    expect(dispatch).not.toHaveBeenCalledWith({ type: "answer_failed" });
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith({ type: "answer_failed" }));
     expect(screen.queryByText("La pregunta ya no acepta respuestas.")).not.toBeInTheDocument();
   });
 
@@ -85,7 +86,7 @@ describe("StudentRoom", () => {
   });
 
   it("pregunta cerrada: su resultado, sus puntos y su puesto", () => {
-    show(model({ status: "results", question, result: { is_correct: true, points_earned: 980, total_points: 980, position: 1 } }));
+    show(model({ status: "results", question, myAnswer: "A", result: { is_correct: true, points_earned: 980, total_points: 980, position: 1, time_expired: false } }));
     expect(screen.getByText(/¡Respondiste bien! \+980 puntos/)).toBeInTheDocument();
     expect(screen.getByLabelText("Vas en el puesto 1")).toBeInTheDocument();
   });

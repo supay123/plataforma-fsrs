@@ -1,5 +1,6 @@
 export interface PromotionBody {
   name?: unknown;
+  college_id?: unknown;
   topic_id?: unknown;
   question_count?: unknown;
   minimum_score?: unknown;

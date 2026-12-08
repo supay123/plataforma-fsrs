@@ -80,7 +80,7 @@ export function studentRoomReducer(model: StudentRoomModel, action: StudentRoomA
     case "question_closed": {
       if (event.payload.position !== model.position) return model;
       const own = event.payload.results[playerId];
-      return { ...model, status: "results", result: own ?? { is_correct: false, points_earned: 0, total_points: model.result?.total_points ?? 0, position: model.result?.position ?? 0 } };
+      return { ...model, status: "results", result: own ?? { is_correct: false, points_earned: 0, total_points: model.result?.total_points ?? 0, position: model.result?.position ?? 0, time_expired: false } };
     }
     // Estos tres avisos se muestran sin más datos, así que valen aunque lleguen antes del estado del servidor.
     case "room_finished": return model.status === "closed" ? model : { ...model, loaded: true, status: "finished" };

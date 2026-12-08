@@ -34,12 +34,12 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Código")).toHaveAttribute("placeholder", "Tu código");
   });
 
-  it("lets a host sign in with email and asks the institution to reset a forgotten password", () => {
+  it("lets a host sign in with email and recover the password like a student", () => {
     renderLogin("host");
     expect(screen.getByRole("heading", { name: "Acceso de Anfitrión" })).toBeInTheDocument();
     expect(screen.getByLabelText("Correo")).toHaveAttribute("placeholder", "tu@correo.com");
-    expect(screen.queryByRole("button", { name: "¿Olvidaste tu contraseña?" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Pídele a tu institución que la restablezca/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Regístrate" })).not.toBeInTheDocument();
   });
 
   it("sends the reset link to the email of a student who forgot the password", async () => {

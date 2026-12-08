@@ -1,4 +1,4 @@
-import { requireProfile } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile } from "../_shared/auth.ts";
 import { AppError, json } from "../_shared/errors.ts";
 import {
   findPayment,
@@ -17,7 +17,7 @@ export async function paymentStatus(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const student = await requireProfile(context, ["student"]);
+  const student = await requireProfile(context, LEARNER_ROLES);
   const paymentId = uuid(
     new URL(request.url).searchParams.get("payment_id"),
     "payment_id",

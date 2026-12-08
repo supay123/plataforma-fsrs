@@ -1,4 +1,4 @@
-import { requireProfile, writeAudit } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile, writeAudit } from "../_shared/auth.ts";
 import { AppError, json } from "../_shared/errors.ts";
 import { sendPasswordResetLink } from "../_shared/password-reset-link.ts";
 import { maskEmail } from "../_shared/registration.ts";
@@ -14,7 +14,7 @@ export async function requestPasswordReset(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["student"]);
+  const profile = await requireProfile(context, LEARNER_ROLES);
   const { email, given_names } = await loadStudentProfile(context, profile.id);
   if (!email) {
     throw new AppError(

@@ -32,6 +32,10 @@ export function updateStudentEmail(body: { user_id: string; email: string }) {
 export function updateStudentGroup(body: { user_id: string; teacher_id: string }) {
   return invokeFunction<{ teacher_id: string; college_id: string }, typeof body>("admin-student-account/group", body, { method: "PUT" });
 }
+/** PUT /admin-student-account/role: cambia entre estudiante y anfitrión, borrando los datos propios del rol que deja. */
+export function updateStudentRole(body: { user_id: string; role: "student" | "host" }) {
+  return invokeFunction<{ role: "student" | "host" }, typeof body>("admin-student-account/role", body, { method: "PUT" });
+}
 /** POST /admin-student-account/password-reset: envía al correo del estudiante el link para crear una nueva contraseña. */
 export function requestStudentPasswordReset(userId: string) {
   return invokeFunction<PasswordResetDelivery, { user_id: string }>("admin-student-account/password-reset", { user_id: userId });

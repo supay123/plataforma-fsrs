@@ -75,7 +75,6 @@ const translatedMessages: Record<string, string> = {
   ranking_cache_not_found: "El ranking venció. Actualízalo para verlo de nuevo.",
   invalid_evidence: "Solo se aceptan imágenes o archivos PDF como evidencia.",
   live_disabled: "Esta opción ya no está disponible.",
-  host_without_group: "Tu cuenta todavía no tiene un grupo asignado. Consulta con tu institución.",
   host_has_active_room: "Ya tienes una sala abierta.",
   topic_not_available: "Ese tema ya no está disponible. Elige otro.",
   not_enough_questions: "Ese tema no tiene suficientes preguntas activas.",

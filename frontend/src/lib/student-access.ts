@@ -1,5 +1,8 @@
-import type { Profile } from "../types/contracts";
+import type { AppRole, Profile } from "../types/contracts";
 import { todayInLima } from "./dates";
+
+/** Estudiantes y anfitriones estudian: tienen plan, grupo y perfil propio. */
+export const isLearnerRole = (role: AppRole) => role === "student" || role === "host";
 
 /** Días antes del vencimiento en que el estudiante ve el aviso para renovar. */
 export const RENEWAL_NOTICE_DAYS = 3;

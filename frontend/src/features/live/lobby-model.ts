@@ -1,6 +1,6 @@
 import type { HostEvent, RoomEvent } from "./realtime-core";
 
-export interface LobbyPlayer { displayName: string; online: boolean }
+export interface LobbyPlayer { displayName: string; isGuest: boolean; online: boolean }
 export interface FeedEntry { id: number; playerId: string; kind: "joined" | "left"; text: string }
 export interface LobbyState {
   /** Estudiantes dentro de la sala (según el servidor), con si tienen la conexión en vivo abierta. */
@@ -14,7 +14,7 @@ export interface LobbyState {
 }
 
 export type LobbyAction =
-  | { type: "reset"; players: Array<{ player_id: string; display_name: string; left: boolean }> }
+  | { type: "reset"; players: Array<{ player_id: string; display_name: string; is_guest: boolean; left: boolean }> }
   | { type: "host_event"; event: HostEvent; now: number }
   | { type: "room_event"; event: RoomEvent; now: number };
 
@@ -43,7 +43,7 @@ export function lobbyReducer(state: LobbyState, action: LobbyAction): LobbyState
     const players: LobbyState["players"] = {};
     for (const player of action.players) {
       if (player.left) continue;
-      players[player.player_id] = { displayName: player.display_name, online: state.players[player.player_id]?.online ?? state.pendingOnline.includes(player.player_id) };
+      players[player.player_id] = { displayName: player.display_name, isGuest: player.is_guest, online: state.players[player.player_id]?.online ?? state.pendingOnline.includes(player.player_id) };
     }
     return { ...state, players, pendingOnline: state.pendingOnline.filter((id) => !(id in players)) };
   }
@@ -51,9 +51,9 @@ export function lobbyReducer(state: LobbyState, action: LobbyAction): LobbyState
   if (action.type === "host_event") {
     const { event, now } = action;
     if (event.type === "player_joined") {
-      const { player_id: playerId, display_name: displayName } = event.payload;
+      const { player_id: playerId, display_name: displayName, is_guest: isGuest } = event.payload;
       const online = state.players[playerId]?.online ?? state.pendingOnline.includes(playerId);
-      const next = { ...state, players: { ...state.players, [playerId]: { displayName, online } }, pendingOnline: state.pendingOnline.filter((id) => id !== playerId) };
+      const next = { ...state, players: { ...state.players, [playerId]: { displayName, isGuest, online } }, pendingOnline: state.pendingOnline.filter((id) => id !== playerId) };
       return addNotice(next, playerId, "joined", displayName, now);
     }
     if (event.type === "player_left") {

@@ -104,7 +104,7 @@ Deno.test({
       full_name: `${name} ${suffix}`,
       given_names: name,
       family_names: "Prueba Live",
-      ...(role === "student"
+      ...(role !== "teacher"
         ? { access_valid_from: accessFrom, access_valid_until: accessUntil }
         : {}),
     });
@@ -157,16 +157,12 @@ Deno.test({
     assert.ifError(questionsError);
     const { error: enrollmentError } = await adminClient.from(
       TABLES.courseEnrollments,
-    ).insert([studentOne, studentTwo].map((student) => ({
+    ).insert([host, studentOne, studentTwo].map((student) => ({
       course_id: course.id,
       student_id: student.id,
       status: "active" as const,
     })));
     assert.ifError(enrollmentError);
-    const { error: groupError } = await adminClient.from(TABLES.liveHosts)
-      .insert({ host_id: host.id, teacher_id: teacher.id });
-    assert.ifError(groupError);
-
     const hostSession = await signIn(host.email);
     const oneSession = await signIn(studentOne.email);
     const twoSession = await signIn(studentTwo.email);
@@ -191,17 +187,51 @@ Deno.test({
       .eq("college_id", college.id);
     assert.ifError(enableError);
 
-    const topics = await expectCall(200, hostSession.token, "GET", "/topics");
-    assert.deepEqual(
-      topics.topics.map((
-        item: { topic_id: string; question_count: number },
-      ) => [
-        item.topic_id,
-        item.question_count,
-      ]),
-      [[topic.id, 3]],
+    // El anfitrión lee sus cursos como un estudiante y el profesor no lo ve.
+    const hostCourses = await hostSession.client.from(TABLES.courses).select(
+      "id",
     );
-    await expectCall(403, oneSession.token, "GET", "/topics");
+    assert.deepEqual(hostCourses.data?.map((row) => row.id), [course.id]);
+    const teacherSession = await signIn(teacher.email);
+    const visibleToTeacher = await teacherSession.client.from(
+      TABLES.courseEnrollments,
+    ).select("student_id").eq("course_id", course.id);
+    assert.deepEqual(
+      visibleToTeacher.data?.map((row) => row.student_id).sort(),
+      [studentOne.id, studentTwo.id].sort(),
+    );
+    const hiddenProfile = await teacherSession.client.from(TABLES.profiles)
+      .select("id").eq("id", host.id);
+    assert.deepEqual(hiddenProfile.data, []);
+
+    // Un curso que el profesor crea después también matricula al anfitrión.
+    const { data: laterCourse, error: laterCourseError } = await teacherSession
+      .client.from(TABLES.courses).insert({
+        college_id: college.id,
+        teacher_id: teacher.id,
+        name: `Later course ${suffix}`,
+        created_by: teacher.id,
+      }).select("id").single();
+    assert.ifError(laterCourseError);
+    const { count: hostEnrollments } = await adminClient.from(
+      TABLES.courseEnrollments,
+    ).select("*", { count: "exact", head: true })
+      .eq("course_id", laterCourse.id).eq("student_id", host.id);
+    assert.equal(hostEnrollments, 1);
+
+    const counts = await expectCall(
+      200,
+      hostSession.token,
+      "GET",
+      `/question-counts?course_id=${course.id}`,
+    );
+    assert.deepEqual(counts.counts, { [topic.id]: 3 });
+    await expectCall(
+      403,
+      oneSession.token,
+      "GET",
+      `/question-counts?course_id=${course.id}`,
+    );
 
     const createdRoom = await expectCall(
       201,
@@ -414,6 +444,7 @@ Deno.test({
       points_earned: 0,
       total_points: 0,
       position: 2,
+      time_expired: false,
     });
 
     // Pregunta 2 (la última): Ana acierta y termina la sala.
@@ -509,7 +540,7 @@ Deno.test({
       await session.client.removeAllChannels();
     }
 
-    // El admin borra al anfitrión como a cualquier usuario y con él se va todo lo suyo.
+    // El admin lo cambia a estudiante: se borran sus salas y resultados.
     const adminUser = await createUser("admin");
     const { error: adminProfileError } = await adminClient.from(TABLES.profiles)
       .insert({
@@ -520,6 +551,52 @@ Deno.test({
       });
     assert.ifError(adminProfileError);
     const adminSession = await signIn(adminUser.email);
+    const changeRole = async (userId: string, role: string) => {
+      const response = await fetch(
+        `${url}/functions/v1/admin-student-account/role`,
+        {
+          method: "PUT",
+          headers: {
+            apikey: publishableKey!,
+            Authorization: `Bearer ${adminSession.token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ user_id: userId, role }),
+        },
+      );
+      assert.equal(response.status, 200, await response.text());
+    };
+    const countOf = async (
+      table:
+        | "live_rankings"
+        | "live_rooms"
+        | "student_medals"
+        | "course_enrollments",
+      column: string,
+      userId: string,
+    ) => {
+      const { count, error } = await adminClient.from(table)
+        .select("*", { count: "exact", head: true }).eq(column, userId);
+      assert.ifError(error);
+      return count;
+    };
+    assert.equal(await countOf(TABLES.liveRankings, "host_id", host.id), 1);
+    await changeRole(host.id, "student");
+    assert.equal(await countOf(TABLES.liveRankings, "host_id", host.id), 0);
+    assert.equal(await countOf(TABLES.liveRooms, "host_id", host.id), 0);
+    assert.equal(await countOf(TABLES.studentMedals, "student_id", host.id), 1);
+    assert.equal(
+      await countOf(TABLES.courseEnrollments, "student_id", host.id),
+      2,
+    );
+    await changeRole(host.id, "host");
+    assert.equal(await countOf(TABLES.studentMedals, "student_id", host.id), 0);
+    assert.equal(
+      await countOf(TABLES.courseEnrollments, "student_id", host.id),
+      2,
+    );
+
+    // El admin borra al anfitrión como a cualquier usuario y con él se va todo lo suyo.
     const deleteResponse = await fetch(
       `${url}/functions/v1/admin-delete-user`,
       {
@@ -538,10 +615,10 @@ Deno.test({
         count: "exact",
         head: true,
       }).eq("id", host.id),
-      adminClient.from(TABLES.liveHosts).select("*", {
+      adminClient.from(TABLES.courseEnrollments).select("*", {
         count: "exact",
         head: true,
-      }).eq("host_id", host.id),
+      }).eq("student_id", host.id),
       adminClient.from(TABLES.liveRooms).select("*", {
         count: "exact",
         head: true,
@@ -560,7 +637,7 @@ Deno.test({
 
 Deno.test({
   name:
-    "live mode: a timer room only closes after the timer and without players it does not start",
+    "live mode: a timer room can be closed early or on time and without players it does not start",
   ignore: !enabled,
   sanitizeOps: false,
   sanitizeResources: false,
@@ -607,6 +684,8 @@ Deno.test({
           role: "host" as const,
           user_code: `H-${suffix}`,
           full_name: "Host Timer",
+          access_valid_from: "2000-01-01",
+          access_valid_until: "2999-12-31",
         },
         {
           id: studentId,
@@ -643,15 +722,13 @@ Deno.test({
       status: "active",
       created_by: teacherId,
     });
-    await adminClient.from(TABLES.courseEnrollments).insert({
-      course_id: course!.id,
-      student_id: studentId,
-      status: "active",
-    });
-    await adminClient.from(TABLES.liveHosts).insert({
-      host_id: hostId,
-      teacher_id: teacherId,
-    });
+    await adminClient.from(TABLES.courseEnrollments).insert(
+      [hostId, studentId].map((id) => ({
+        course_id: course!.id,
+        student_id: id,
+        status: "active" as const,
+      })),
+    );
     await adminClient.from(TABLES.collegeLiveSettings).update({ enabled: true })
       .eq("college_id", college.id);
 
@@ -697,21 +774,119 @@ Deno.test({
     const empty = await call(hostToken, "/rooms/start", { room_id: roomId });
     assert.equal(empty.body.error.code, "no_players");
     await call(studentToken, "/rooms/join", { code: room.body.room.code });
+
+    // Un invitado externo entra con el código y un nombre, sin cuenta previa.
+    assert.equal(room.body.room.allow_guests, true);
+    const asGuest = async (path: string, body: Record<string, unknown>) => {
+      const response = await fetch(`${url}/functions/v1/live-guest${path}`, {
+        method: "POST",
+        headers: {
+          apikey: publishableKey!,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const code: string = room.body.room.code;
+    assert.equal((await asGuest("/check", { code })).status, 200);
+    const guest = await asGuest("/join", { code, name: "Visita" });
+    assert.equal(guest.status, 201, JSON.stringify(guest.body));
+    const guestId: string = guest.body.session.user.id;
+    created.user(guestId);
+    const guestToken: string = guest.body.session.access_token;
+    assert.equal(
+      (await asGuest("/join", { code, name: "visita" })).body.error.code,
+      "name_taken",
+    );
+
+    // Su cuenta temporal no sirve para nada más.
+    const guestClient = createClient<Database>(url!, publishableKey!, {
+      global: { headers: { Authorization: `Bearer ${guestToken}` } },
+      auth: { persistSession: false },
+    });
+    for (
+      const table of [
+        TABLES.profiles,
+        TABLES.courses,
+        TABLES.topics,
+        TABLES.colleges,
+      ]
+    ) {
+      const { data } = await guestClient.from(table).select("id");
+      assert.deepEqual(data ?? [], [], `a guest must not read ${table}`);
+    }
+    assert.equal(
+      (await call(guestToken, "/rooms", { topic_id: topic!.id })).status,
+      403,
+    );
     assert.equal(
       (await call(hostToken, "/rooms/start", { room_id: roomId })).status,
       200,
     );
-    const early = await call(hostToken, "/rooms/close-question", {
-      room_id: roomId,
-    });
-    assert.equal(early.body.error.code, "timer_running");
-    // 5 s de introducción + 5 s de timer.
-    await new Promise((resolve) => setTimeout(resolve, 10_500));
+    // El anfitrión puede cerrarla antes de que termine el tiempo.
+    const timeExpired = async (id: string) => {
+      const { data } = await adminClient.from(TABLES.liveRooms)
+        .select("question_time_expired").eq("id", id).single();
+      return data?.question_time_expired;
+    };
     const closed = await call(hostToken, "/rooms/close-question", {
       room_id: roomId,
     });
     assert.equal(closed.status, 200, JSON.stringify(closed.body));
     assert.equal(closed.body.finished, true);
+    assert.equal(await timeExpired(roomId), false);
+    assert.deepEqual(
+      closed.body.final_ranking.map((
+        row: { display_name: string; is_guest: boolean },
+      ) => [row.display_name === "Visita", row.is_guest]).sort(),
+      [[false, false], [true, true]],
+    );
+
+    // Al cerrar la sala la cuenta del invitado se borra y su nombre queda en el ranking.
+    assert.equal(
+      (await call(hostToken, "/rooms/close", { room_id: roomId })).status,
+      200,
+    );
+    const { data: deletedGuest } = await adminClient.auth.admin.getUserById(
+      guestId,
+    );
+    assert.equal(deletedGuest.user, null);
+    const { data: entries } = await adminClient.from(TABLES.liveRankingEntries)
+      .select("display_name,player_id,is_guest").eq("display_name", "Visita");
+    assert.ok(
+      entries?.some((entry) => entry.player_id === null && entry.is_guest),
+    );
+
+    // Con la casilla desmarcada no entran externos.
+    const closedToGuests = await call(hostToken, "/rooms", {
+      topic_id: topic!.id,
+      timer_seconds: 5,
+      allow_guests: false,
+    });
+    assert.equal(
+      (await asGuest("/check", { code: closedToGuests.body.room.code })).body
+        .error.code,
+      "guests_not_allowed",
+    );
+    assert.equal(
+      (await asGuest("/join", {
+        code: closedToGuests.body.room.code,
+        name: "Otra",
+      })).body.error.code,
+      "guests_not_allowed",
+    );
+
+    // Si el tiempo llega a cero queda anotado, para decirlo a quien no respondió.
+    const expiredRoomId: string = closedToGuests.body.room.id;
+    await call(studentToken, "/rooms/join", {
+      code: closedToGuests.body.room.code,
+    });
+    await call(hostToken, "/rooms/start", { room_id: expiredRoomId });
+    // 5 s de introducción + 5 s de timer.
+    await new Promise((resolve) => setTimeout(resolve, 10_500));
+    await call(hostToken, "/rooms/close-question", { room_id: expiredRoomId });
+    assert.equal(await timeExpired(expiredRoomId), true);
   },
 });
 
@@ -773,6 +948,8 @@ Deno.test({
           role: "host" as const,
           user_code: `H-${suffix}`,
           full_name: "Host Burst",
+          access_valid_from: "2000-01-01",
+          access_valid_until: "2999-12-31",
         },
         ...studentIds.map((id, index) => ({
           id,
@@ -810,16 +987,12 @@ Deno.test({
       created_by: teacherId,
     });
     await adminClient.from(TABLES.courseEnrollments).insert(
-      studentIds.map((id) => ({
+      [hostId, ...studentIds].map((id) => ({
         course_id: course!.id,
         student_id: id,
         status: "active" as const,
       })),
     );
-    await adminClient.from(TABLES.liveHosts).insert({
-      host_id: hostId,
-      teacher_id: teacherId,
-    });
     await adminClient.from(TABLES.collegeLiveSettings).update({
       enabled: true,
     }).eq("college_id", college.id);

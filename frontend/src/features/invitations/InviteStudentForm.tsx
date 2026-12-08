@@ -45,9 +45,9 @@ export function InviteStudentForm() {
 
   return <form className="grid gap-3" onSubmit={(event) => void submit(event)} noValidate>
     <Field label="Grupo (opcional)"><Select value={form.teacher_id} disabled={!teachers.data} onChange={(event) => setForm({ ...form, teacher_id: event.target.value })}><option value="">{teachers.isPending ? "Cargando grupos…" : "El estudiante elegirá su grupo"}</option>{teachers.data?.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</Select></Field>
-    <label className="flex items-start gap-3">
-      <input type="checkbox" className="mt-1 h-5 w-5 accent-primary" checked={form.is_host} onChange={(event) => setForm({ ...form, is_host: event.target.checked })} />
-      <span><span className="block font-semibold">Anfitrión del modo en vivo</span><span className="text-sm text-fg-muted">Dirige salas en vivo en lugar de practicar como estudiante. Sigue siendo independiente: su profesor no lo ve ni lo gestiona.</span></span>
+    <label className="flex items-start gap-2">
+      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={form.is_host} onChange={(event) => setForm({ ...form, is_host: event.target.checked })} />
+      <span><span className="block text-sm font-medium">Anfitrión del modo en vivo</span><span className="block text-xs text-fg-muted">Dirige salas; su profesor no lo ve.</span></span>
     </label>
     <Field label="Correo del estudiante" error={emailError}><Input type="email" required placeholder="estudiante@correo.com" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
     <Field label="Inicio"><Input required type="date" value={form.access_valid_from} onChange={(event) => setForm({ ...form, access_valid_from: event.target.value })} /></Field>

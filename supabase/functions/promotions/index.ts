@@ -13,7 +13,7 @@ import { finishAttempt, getStatus, startAttempt } from "./play.ts";
 
 // Promociones: pruebas públicas por link con precio exclusivo.
 // Admin (sesión de administrador):
-//   GET    /promotions/catalog           grupos → cursos → temas con su cantidad de preguntas
+//   GET    /promotions/catalog?college_id=  grupos → cursos → temas con su cantidad de preguntas
 //   GET    /promotions                   lista con tema y personas que la intentaron
 //   POST   /promotions                   crea el link
 //   PUT    /promotions?id=               edita el link

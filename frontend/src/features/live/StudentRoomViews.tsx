@@ -1,7 +1,10 @@
+import clsx from "clsx";
+import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui";
+import { MathText } from "../../lib/math";
 import { MascotAdvice } from "../mascot/MascotAdvice";
-import type { AnswerOption } from "./api";
+import type { AnswerOption, LiveQuestion } from "./api";
 import { LiveTip } from "./LiveTip";
 import type { PlayerResult } from "./realtime-core";
 
@@ -29,12 +32,42 @@ export function StudentAnsweredView({ option, position }: { option: AnswerOption
 
 const plural = (count: number) => `${count} ${count === 1 ? "punto" : "puntos"}`;
 
+/** Resplandor que entra desde los bordes de la pantalla, como en un videojuego. No tapa nada ni recibe clics. */
+function ResultGlow({ correct }: { correct: boolean }) {
+  return <div aria-hidden data-testid="result-glow" data-result={correct ? "correct" : "wrong"}
+    className={clsx("pointer-events-none fixed inset-0 z-40 animate-result-glow", correct
+      ? "shadow-[inset_0_0_63px_17px_color-mix(in_oklab,var(--color-success)_45%,transparent)]"
+      : "shadow-[inset_0_0_63px_17px_color-mix(in_oklab,var(--color-danger)_45%,transparent)]")} />;
+}
+
+/** La alternativa que eligió, en verde o rojo. Nunca se muestra cuál era la correcta: eso lo explica el anfitrión. */
+function ChosenOption({ option, text, correct }: { option: AnswerOption; text: string; correct: boolean }) {
+  const Icon = correct ? Check : X;
+  return <div className={clsx("flex w-full max-w-md min-w-0 animate-result-pop items-center gap-3 rounded-2xl border-2 p-4 text-left",
+    correct ? "border-success bg-success-soft text-success-text" : "border-danger bg-danger-soft text-danger-text")}>
+    <span className="type-heading grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-current">{option}</span>
+    <span className="min-w-0 flex-1 break-words font-semibold"><MathText>{text}</MathText></span>
+    <Icon aria-label={correct ? "Correcta" : "Incorrecta"} className="h-7 w-7 shrink-0" strokeWidth={3} />
+  </div>;
+}
+
+interface ResultViewProps {
+  result: PlayerResult;
+  position: number;
+  /** Lo que eligió; null si la pregunta terminó sin que respondiera. */
+  option: AnswerOption | null;
+  question: LiveQuestion | null;
+}
+
 /** Resultado de la pregunta: acertó o no, lo que ganó, sus puntos totales y su puesto (sin decir cuántos estudiantes hay). */
-export function StudentResultView({ result, position }: { result: PlayerResult; position: number }) {
-  return <div className="grid justify-items-center gap-6 py-6">
-    {result.is_correct
-      ? <MascotAdvice bare mood="happy" event="correct" eventKey={position} size={MASCOT_SIZE}>¡Respondiste bien! +{plural(result.points_earned)}</MascotAdvice>
-      : <MascotAdvice bare mood="sad" event="wrong" eventKey={position} size={MASCOT_SIZE}>Qué mal, ya lo vas a conseguir. +0 puntos</MascotAdvice>}
+export function StudentResultView({ result, position, option, question }: ResultViewProps) {
+  const message = !option
+    ? `${result.time_expired ? "Se acabó el tiempo" : "No respondiste"}. +0 puntos`
+    : result.is_correct ? `¡Respondiste bien! +${plural(result.points_earned)}` : "Qué mal, ya lo vas a conseguir. +0 puntos";
+  return <div className="grid justify-items-center gap-5 py-4">
+    {option && <ResultGlow correct={result.is_correct} />}
+    <MascotAdvice bare mood={result.is_correct ? "happy" : "sad"} event={result.is_correct ? "correct" : "wrong"} eventKey={position} size={MASCOT_SIZE}>{message}</MascotAdvice>
+    {option && question && <ChosenOption option={option} text={question.options[option]} correct={result.is_correct} />}
     <div className="grid w-full max-w-md grid-cols-2 gap-4 text-center">
       <div><p className="text-sm font-semibold text-fg-muted">Tus puntos</p><p className="type-display text-4xl" aria-label={`Tienes ${plural(result.total_points)}`}>{result.total_points}</p></div>
       <div><p className="text-sm font-semibold text-fg-muted">Tu puesto</p><p className="type-display text-4xl" aria-label={`Vas en el puesto ${result.position}`}>{result.position}</p></div>

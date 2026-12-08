@@ -10,10 +10,11 @@ import { RoomSetupModal } from "./RoomSetupModal";
 const mocks = vi.hoisted(() => ({ createRoom: vi.fn(), closeRoom: vi.fn(), getCurrentRoom: vi.fn() }));
 vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), createRoom: mocks.createRoom, closeRoom: mocks.closeRoom, getCurrentRoom: mocks.getCurrentRoom }));
 
-const topic: LiveTopic = { course_id: "c1", course_name: "Matemática", topic_id: "t1", topic_name: "Fracciones", question_count: 40 };
+const topic: LiveTopic = { topic_id: "t1", topic_name: "Fracciones", question_count: 40 };
 
-function open(onCancel = vi.fn()) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function open(onCancel = vi.fn(), savedRoom?: object) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+  if (savedRoom) client.setQueryData(["live-current-room"], savedRoom);
   render(<MemoryRouter><QueryClientProvider client={client}><RoomSetupModal topic={topic} onCancel={onCancel} /></QueryClientProvider></MemoryRouter>);
   return onCancel;
 }
@@ -30,17 +31,33 @@ describe("RoomSetupModal", () => {
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it("viene con 10 preguntas y sin límite de tiempo", () => {
+  const formReady = () => screen.findByLabelText(/Número de preguntas/);
+
+  it("mientras comprueba si hay una sala abierta muestra un esqueleto y no deja crear", async () => {
+    let answer: (room: null) => void = () => undefined;
+    mocks.getCurrentRoom.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     open();
-    expect(screen.getByLabelText(/Número de preguntas/)).toHaveValue(10);
+    expect(screen.getByRole("status", { name: "Cargando" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Número de preguntas/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear sala" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled();
+    answer(null);
+    expect(await formReady()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear sala" })).toBeEnabled();
+  });
+
+  it("viene con 10 preguntas y sin límite de tiempo", async () => {
+    open();
+    expect(await formReady()).toHaveValue(10);
     expect(screen.queryByLabelText("Segundos por pregunta")).not.toBeInTheDocument();
   });
 
   it("crea la sala con los valores por defecto y la abre en otra pestaña", async () => {
     const user = userEvent.setup();
     open();
+    await formReady();
     await user.click(screen.getByRole("button", { name: "Crear sala" }));
-    await waitFor(() => expect(mocks.createRoom).toHaveBeenCalledWith({ topic_id: "t1", question_count: 10 }));
+    await waitFor(() => expect(mocks.createRoom).toHaveBeenCalledWith({ topic_id: "t1", question_count: 10, allow_guests: true }));
     await waitFor(() => expect(roomTab.location.href).toBe("/anfitrion/sala"));
   });
 
@@ -54,18 +71,31 @@ describe("RoomSetupModal", () => {
     expect(mocks.closeRoom).toHaveBeenCalledWith("vieja");
   });
 
+  it("no avisa de una sala que ya se cerró en otra pestaña, aunque esta la recuerde", async () => {
+    const user = userEvent.setup();
+    open(vi.fn(), { id: "cerrada", code: "SRB-B6BV", topic_name: "Historia" });
+    expect(screen.queryByText(/la anterior se cerrará/)).not.toBeInTheDocument();
+    await formReady();
+    await user.click(screen.getByRole("button", { name: "Crear sala" }));
+    await waitFor(() => expect(mocks.createRoom).toHaveBeenCalled());
+    expect(screen.queryByText(/la anterior se cerrará/)).not.toBeInTheDocument();
+    expect(mocks.closeRoom).not.toHaveBeenCalled();
+  });
+
   it("al activar el límite de tiempo propone 120 segundos y los envía", async () => {
     const user = userEvent.setup();
     open();
+    await formReady();
     await user.click(screen.getByRole("checkbox", { name: /Límite de tiempo por pregunta/ }));
     expect(screen.getByLabelText("Segundos por pregunta")).toHaveValue(120);
     await user.click(screen.getByRole("button", { name: "Crear sala" }));
-    await waitFor(() => expect(mocks.createRoom).toHaveBeenCalledWith({ topic_id: "t1", question_count: 10, timer_seconds: 120 }));
+    await waitFor(() => expect(mocks.createRoom).toHaveBeenCalledWith({ topic_id: "t1", question_count: 10, allow_guests: true, timer_seconds: 120 }));
   });
 
   it("no deja pedir más preguntas de las que tiene el tema ni 0", async () => {
     const user = userEvent.setup();
     open();
+    await formReady();
     const count = screen.getByLabelText(/Número de preguntas/);
     await user.clear(count);
     await user.type(count, "41");
@@ -82,6 +112,7 @@ describe("RoomSetupModal", () => {
     const user = userEvent.setup();
     mocks.createRoom.mockImplementation(() => Promise.reject(new AppError("host_has_active_room", "Ya tienes una sala abierta.")));
     const onCancel = open();
+    await formReady();
     await user.click(screen.getByRole("button", { name: "Crear sala" }));
     expect(await screen.findByText("Ya tienes una sala abierta.")).toBeInTheDocument();
     expect(onCancel).not.toHaveBeenCalled();

@@ -15,6 +15,8 @@ export interface Promotion {
   max_attempts: number;
   claim_code: string | null;
   created_at: string;
+  college_id: string | null;
+  college_name: string | null;
   teacher_id: string | null;
   teacher_name: string | null;
   course_id: string | null;
@@ -25,6 +27,7 @@ export interface Promotion {
 
 export interface PromotionInput {
   name: string;
+  college_id: string;
   topic_id: string;
   question_count: number;
   minimum_score: number;
@@ -48,8 +51,8 @@ export interface PromotionStatus {
 
 const NO_BODY = {} as Record<string, never>;
 
-export async function getPromotionCatalog() {
-  const { groups } = await invokeFunction<{ groups: PromotionCatalogGroup[] }, Record<string, never>>("promotions/catalog", NO_BODY, { method: "GET" });
+export async function getPromotionCatalog(collegeId: string) {
+  const { groups } = await invokeFunction<{ groups: PromotionCatalogGroup[] }, Record<string, never>>(`promotions/catalog?college_id=${encodeURIComponent(collegeId)}`, NO_BODY, { method: "GET" });
   return groups;
 }
 

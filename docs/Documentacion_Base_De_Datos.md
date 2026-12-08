@@ -714,7 +714,7 @@ Migraciones: `20261013120000_student_invitations.sql` y `20261025120000_invitati
 | `code_hash` | `text` | No | — | Hash SHA-256 del código del link. |
 | `expires_at` | `timestamptz` | No | — | Vencimiento del link (7 días, nunca después del último día de acceso). |
 | `invited_by` | `uuid` | Sí | — | Administrador que invitó. |
-| `is_host` | `boolean` | No | `false` | Si es `true`, al aceptar se crea un anfitrión del modo en vivo (rol `host`, grupo en `live_hosts`, sin matrículas) en lugar de un estudiante. |
+| `is_host` | `boolean` | No | `false` | Si es `true`, al aceptar se crea un anfitrión del modo en vivo (rol `host`) en lugar de un estudiante. |
 | `created_at` | `timestamptz` | No | `now()` | Fecha de creación. |
 
 ### Relaciones
@@ -1238,14 +1238,11 @@ Configuración del ranking de un colegio, 1 a 1 con `colleges` (`college_id`, `O
 migración la creó para los existentes. La API (`ranking`) devuelve los valores por defecto si no hay fila y
 la crea al guardar. RLS como `college_medal_settings`: lectura del admin y del propio colegio; escritura solo admin.
 
-### Modo en vivo: rol `host`, `public.college_live_settings` y `public.live_hosts`
+### Modo en vivo: rol `host` y `public.college_live_settings`
 
 Migraciones: `20261201120000_live_host_role.sql` (valor `host` del enum `app_user_role`, en archivo
 aparte porque un valor nuevo de un enum no se puede usar en la misma transacción que lo crea) y
-`20261201120100_live_settings_and_hosts.sql`. El **Anfitrión** (`host`) dirige las salas del modo en vivo. Es un
-rol independiente: no entra en las reglas de jerarquía de profesor ni estudiante; solo el admin puede gestionarlo.
-Se crea por la invitación de estudiantes con `is_host = true` (ver `student_invitations`); su perfil no lleva
-matrículas en cursos.
+`20261201120100_live_settings_and_hosts.sql`. El **Anfitrión** (`host`) dirige las salas del modo en vivo.
 
 `college_live_settings` es la configuración del modo en vivo de un colegio, 1 a 1 con `colleges`
 (`college_id`, `ON DELETE CASCADE`): `enabled` (por defecto `false`), `lag_warning_students` (30), `max_students` (60),
@@ -1255,12 +1252,28 @@ matrículas en cursos.
 valores por defecto si no hay fila y la crea al guardar. RLS como `college_ranking_settings`: lectura del admin y del
 propio colegio; escritura solo admin.
 
-`live_hosts` guarda el grupo (`teacher_id`, `ON DELETE SET NULL`) de cada anfitrión (`host_id`, clave primaria,
-`ON DELETE CASCADE` desde `profiles`). De ese profesor salen los temas y los alumnos que pueden unirse a sus salas.
-No es una relación de jerarquía: el profesor no ve ni gestiona al anfitrión. RLS: lectura del admin y del propio
-anfitrión; sin políticas de escritura (solo `service_role`).
+**El anfitrión es una variante del estudiante** (`20261207120000_live_host_as_learner.sql`, que eliminó la tabla
+`live_hosts` y matriculó a los anfitriones que existían): se matricula en cursos como él (puede tener varios
+profesores), exige vigencia de acceso (`profiles_student_dates_required`), lee sus cursos y temas
+(`private.is_learner()`) y renueva igual. Se diferencia en que no practica ni aparece en rankings, y en que el
+profesor no lo ve ni lo gestiona (`private.teacher_can_view_student`, `private.teacher_can_manage_topic_access` y las
+políticas de `course_enrollments` exigen `private.is_student_profile`). `sync_new_course_enrollments` es
+`SECURITY DEFINER` para matricularlo también en los cursos que el profesor crea después.
+
+`edge_change_learner_role(p_user_id, p_role)` cambia entre `student` y `host` y borra en la misma transacción los
+datos propios del rol que deja: el historial de práctica (sesiones, tarjetas FSRS, niveles, medallas, estrellas,
+actividad y modo ruta) o las salas y rankings guardados. La cuenta, las matrículas, la vigencia y los pagos quedan.
 
 ### Modo en vivo: salas y ranking final
+
+**Invitados** (`20261207130000_live_guests.sql`): un externo es un usuario de Auth **sin perfil**, con
+`app_metadata.live_guest`, por lo que ninguna política ni función de la app le da acceso a nada fuera de su sala. Por eso
+`live_room_players.player_id` y `live_ranking_entries.player_id` referencian `auth.users`. `live_rooms.allow_guests`
+(por defecto `true`) decide si entran. Se borran con el trigger `private.delete_room_guests` al cerrarse o borrarse la
+sala, al salir antes de empezar y, si quedaron sin sala, en la limpieza diaria. Su nombre y puntos quedan en el ranking. `is_guest`, en `live_room_players` y
+`live_ranking_entries` (`20261207140000_live_guest_label_and_early_close.sql`), permite mostrarlos con la etiqueta
+"Invitado" aun después de borrada la cuenta; la misma migración deja al anfitrión cerrar una pregunta antes de que
+termine su tiempo y guarda en `live_rooms.question_time_expired` si el tiempo llegó a acabarse.
 
 Migración `20261201120200_live_rooms.sql`. Los clientes no leen ni escriben estas tablas (RLS activado sin
 políticas y sin permisos para `anon` ni `authenticated`): todo pasa por la Edge Function `live-room` con
@@ -1439,7 +1452,7 @@ RLS activa y sin políticas; `anon` y `authenticated` sin permisos: solo `servic
 
 ### public.promotions
 
-Un link de prueba pública sobre un tema de la institución demo. `name` (nombre para reconocerla en la lista del admin), `topic_id` (→ `topics`, cascada), `question_count` (1–100, las preguntas que se sortean en cada intento), `minimum_score` (preguntas mínimas para ganar, de 0 a `question_count`, por defecto 0 = gana quien termine), `price_soles` (informativo), `max_attempts` (1–20, por defecto 1), `claim_code` (opcional, va en el mensaje de WhatsApp) y `created_by`. El id es el que va en el link `/promocion/<id>`.
+Un link de prueba pública sobre un tema de cualquier institución (la demo por defecto). `name` (nombre para reconocerla en la lista del admin), `topic_id` (→ `topics`, cascada), `question_count` (1–100, las preguntas que se sortean en cada intento), `minimum_score` (preguntas mínimas para ganar, de 0 a `question_count`, por defecto 0 = gana quien termine), `price_soles` (informativo), `max_attempts` (1–20, por defecto 1), `claim_code` (opcional, va en el mensaje de WhatsApp) y `created_by`. El id es el que va en el link `/promocion/<id>`.
 
 ### public.promotion_attempts
 

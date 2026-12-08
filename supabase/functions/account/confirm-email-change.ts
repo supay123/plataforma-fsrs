@@ -1,4 +1,4 @@
-import { requireProfile, writeAudit } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile, writeAudit } from "../_shared/auth.ts";
 import { TABLES } from "../_shared/database.constants.ts";
 import {
   EMAIL_CODE_MAX_ATTEMPTS,
@@ -19,7 +19,7 @@ export async function confirmEmailChange(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["student"]);
+  const profile = await requireProfile(context, LEARNER_ROLES);
   const userId = profile.id;
   const body = await readJson<ConfirmEmailChangeBody>(request);
   const code = requiredString(body.code, "code", 6);

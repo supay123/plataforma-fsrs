@@ -6,6 +6,7 @@ import { AdminSettings } from "../../features/settings/AdminSettings";
 import { saveRecoveryQuestion, resetOwnCredentials } from "../../features/auth/api";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { normalizeError } from "../../lib/api/errors";
+import { isLearnerRole } from "../../lib/student-access";
 import type { Credentials } from "../../types/contracts";
 
 export function SecurityPage() {
@@ -17,7 +18,7 @@ export function SecurityPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const isStudent = profile?.role === "student";
+  const isLearner = Boolean(profile && isLearnerRole(profile.role));
   const isAdmin = profile?.role === "admin";
   const [profileOutcome, setProfileOutcome] = useState<{ saved: boolean; count: number }>({ saved: false, count: 0 });
 
@@ -38,8 +39,8 @@ export function SecurityPage() {
     finally { setResetting(false); }
   };
 
-  // El estudiante administra su perfil y cambia su contraseña con el link que llega a su correo.
-  if (isStudent) return <>
+  // Estudiantes y anfitriones administran su perfil y cambian su contraseña con el link que llega a su correo.
+  if (isLearner) return <>
     <PageHeader title="Configuración" description="Administra tu perfil y la seguridad de tu cuenta." />
     <MascotAdvice className="mb-6" event={profileOutcome.saved ? "correct" : "rest"} eventKey={profileOutcome.count} tone={profileOutcome.saved ? "success" : "neutral"}>
       {profileOutcome.saved ? "¡Listo! Guardé tus cambios." : "Mantén tus datos al día."}

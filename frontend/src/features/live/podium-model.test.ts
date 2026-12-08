@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FinalRankingRow } from "./api";
 import { BETWEEN_REVEALS_MS, DONE_AFTER_MS, FIRST_REVEAL_MS, REST_AFTER_MS, podiumPlaces, restOfRanking, revealOrder, revealSchedule } from "./podium-model";
 
-const ranking = (count: number): FinalRankingRow[] => Array.from({ length: count }, (_, index) => ({ position: index + 1, display_name: `Alumno ${index + 1}`, points: 1000 - index * 10, correct_count: 1 }));
+const ranking = (count: number): FinalRankingRow[] => Array.from({ length: count }, (_, index) => ({ position: index + 1, is_guest: false, display_name: `Alumno ${index + 1}`, points: 1000 - index * 10, correct_count: 1 }));
 
 describe("podiumPlaces", () => {
   it("toma los tres primeros", () => expect(podiumPlaces(ranking(6)).map((place) => place.position)).toEqual([1, 2, 3]));

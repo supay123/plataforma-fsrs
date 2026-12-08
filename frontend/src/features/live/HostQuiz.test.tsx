@@ -6,7 +6,6 @@ import { MemoryRouter } from "react-router-dom";
 import { PortalModeContext, type PortalModeApi } from "../../components/layout/portal-mode";
 import { ModalProvider } from "../../components/ui/modal";
 import { ToastProvider } from "../../components/ui/toast";
-import { AppError } from "../../lib/api/errors";
 import type { AnswerCounts, HostRoomState, RoomSummary } from "./api";
 import { HostQuiz } from "./HostQuiz";
 import { emptyLobby } from "./lobby-model";
@@ -17,7 +16,7 @@ vi.mock("./use-host-room", () => ({ useHostRoom: mocks.useHostRoom }));
 
 const baseRoom: RoomSummary = {
   id: "room-1", code: "AS3-KJ34", status: "question", topic_name: "Fracciones", question_count: 10, timer_seconds: null, current_position: 3,
-  question_started_at: new Date().toISOString(), max_students: 60, lag_warning_students: 30, started_at: null, finished_at: null, revealed_at: null,
+  question_started_at: new Date().toISOString(), max_students: 60, lag_warning_students: 30, allow_guests: true, started_at: null, finished_at: null, revealed_at: null,
 };
 const counts = (answered: number, total = 5, position = 3): AnswerCounts => ({ position, answered, total_players: total, counts: { A: 1, B: answered - 1, C: 0, D: 0 } });
 const question = { position: 3, statement: "¿Cuánto es 1/2 + 1/2?", options: { A: "Medio", B: "Uno", C: "Dos", D: "Cero" } };
@@ -51,7 +50,7 @@ describe("HostQuiz", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.closeQuestion.mockResolvedValue({});
-    mocks.nextQuestion.mockResolvedValue({});
+    mocks.nextQuestion.mockResolvedValue({ room: { id: "room-1" } });
     mocks.closeRoom.mockResolvedValue({ status: "closed" });
   });
 
@@ -101,11 +100,9 @@ describe("HostQuiz", () => {
       expect(screen.queryByText("Todos ya respondieron esta pregunta.")).not.toBeInTheDocument();
     });
 
-    it("con timer muestra el tiempo que queda y no ofrece finalizar", () => {
+    it("con timer muestra el tiempo que queda", () => {
       show({ room: { timer_seconds: 120 } });
       expect(screen.getByText(/Quedan \d+ s/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Finalizar/ })).not.toBeInTheDocument();
-      expect(screen.getByText(/se cierra sola/)).toBeInTheDocument();
     });
 
     it("con timer vencido la cierra sola", async () => {
@@ -113,24 +110,16 @@ describe("HostQuiz", () => {
       await waitFor(() => expect(mocks.closeQuestion).toHaveBeenCalledTimes(1));
     });
 
-    it("si el servidor aún no da por vencido el timer, reintenta y no avisa de error", async () => {
-      mocks.closeQuestion.mockRejectedValueOnce(new AppError("timer_running", "El timer sigue corriendo.")).mockResolvedValue({});
-      show({ room: { timer_seconds: 30, question_started_at: new Date(Date.now() - 60_000).toISOString() } });
-      await waitFor(() => expect(mocks.closeQuestion).toHaveBeenCalledTimes(2), { timeout: 3000 });
-      expect(screen.queryByText("El timer sigue corriendo.")).not.toBeInTheDocument();
-    });
-
-    it("si el cierre automático falla de verdad, ofrece reintentarlo", async () => {
+    it("con timer el anfitrión también puede finalizarla antes", async () => {
       const user = userEvent.setup();
-      mocks.closeQuestion.mockRejectedValueOnce(new AppError("invalid_state", "La sala ya no permite esa acción.")).mockResolvedValue({});
-      show({ room: { timer_seconds: 30, question_started_at: new Date(Date.now() - 60_000).toISOString() } });
-      await user.click(await screen.findByRole("button", { name: "Reintentar cierre" }));
-      await waitFor(() => expect(mocks.closeQuestion).toHaveBeenCalledTimes(2));
+      show({ room: { timer_seconds: 30, question_started_at: new Date(Date.now() - 6_000).toISOString() } });
+      await user.click(screen.getByRole("button", { name: "Finalizar pregunta" }));
+      await waitFor(() => expect(mocks.closeQuestion).toHaveBeenCalledWith("room-1"));
     });
   });
 
   describe("resultados", () => {
-    const results = { room: { status: "results" as const }, data: { question: { ...question, correct_option: "B" as const, explanation: "Porque 1/2 + 1/2 = 1." }, ranking: [{ position: 1, previous_position: 2, display_name: "Ana P. B.", points: 980 }, { position: 2, previous_position: 1, display_name: "Beto P. B.", points: 0 }] } };
+    const results = { room: { status: "results" as const }, data: { question: { ...question, correct_option: "B" as const, explanation: "Porque 1/2 + 1/2 = 1." }, ranking: [{ position: 1, previous_position: 2, is_guest: false, display_name: "Ana P. B.", points: 980 }, { position: 2, previous_position: 1, is_guest: false, display_name: "Beto P. B.", points: 0 }] } };
 
     it("marca la correcta y muestra cuántos eligió cada alternativa", () => {
       show({ ...results, counts: counts(4) });
@@ -175,7 +164,7 @@ describe("HostQuiz", () => {
   });
 
   describe("fin de la prueba", () => {
-    const final = [{ position: 1, display_name: "Ana P. B.", points: 1900, correct_count: 2 }, { position: 2, display_name: "Beto P. B.", points: 980, correct_count: 1 }];
+    const final = [{ position: 1, is_guest: false, display_name: "Ana P. B.", points: 1900, correct_count: 2 }, { position: 2, is_guest: false, display_name: "Beto P. B.", points: 980, correct_count: 1 }];
     const finished = (revealedAt: string | null) => ({ room: { status: "finished" as const, revealed_at: revealedAt }, data: { final_ranking: final, question: { ...question, correct_option: "B" as const } } });
 
     it("si los estudiantes ya vieron su puesto, muestra el podio completo y cierra la sala", async () => {
@@ -230,8 +219,4 @@ describe("HostQuiz", () => {
     });
   });
 
-  it("muestra la pantalla de carga mientras llega el estado", () => {
-    show({ loading: true });
-    expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
-  });
 });

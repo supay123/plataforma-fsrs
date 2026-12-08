@@ -1,9 +1,9 @@
 import { requireProfile, writeAudit } from "../_shared/auth.ts";
 import { RPCS, TABLES } from "../_shared/database.constants.ts";
-import { requireDemoTopic } from "../_shared/demo-college.ts";
+import { requireCollegeTopic } from "../_shared/college-topic.ts";
 import { AppError, json, readJson } from "../_shared/errors.ts";
 import { buildCatalog } from "../_shared/free-mode.ts";
-import { loadDemoCatalogSource } from "../_shared/free-mode-catalog.ts";
+import { loadCatalogSource } from "../_shared/free-mode-catalog.ts";
 import { parsePromotionInput } from "../_shared/promotions.ts";
 import type { EdgeContext } from "../_shared/types.ts";
 import { uuid } from "../_shared/validation.ts";
@@ -12,13 +12,16 @@ import { findPromotion } from "./status.ts";
 
 const ADMIN_ONLY = ["admin"] as const;
 
-/** GET /promotions/catalog — grupos → cursos → temas con su cantidad de preguntas activas. */
+/** GET /promotions/catalog?college_id= — grupos → cursos → temas de la institución, con sus preguntas activas. */
 export async function getCatalog(
-  _request: Request,
+  request: Request,
   context: EdgeContext,
 ): Promise<Response> {
   await requireProfile(context, [...ADMIN_ONLY]);
-  const source = await loadDemoCatalogSource(context);
+  const source = await loadCatalogSource(
+    context,
+    uuid(new URL(request.url).searchParams.get("college_id"), "college_id"),
+  );
   const groups = buildCatalog(source, 1).map((group) => ({
     ...group,
     courses: group.courses.map((course) => ({
@@ -64,7 +67,9 @@ export async function listPromotions(
   ];
   const { data: courses, error: coursesError } = courseIds.length === 0
     ? { data: [], error: null }
-    : await supabaseAdmin.from(TABLES.courses).select("id,name,teacher_id").in(
+    : await supabaseAdmin.from(TABLES.courses).select(
+      "id,name,teacher_id,college_id",
+    ).in(
       "id",
       courseIds,
     );
@@ -81,6 +86,17 @@ export async function listPromotions(
     );
   if (teachersError) throw lookupFailed(teachersError.message);
 
+  const collegeIds = [
+    ...new Set((courses ?? []).map((course) => course.college_id)),
+  ];
+  const { data: colleges, error: collegesError } = collegeIds.length === 0
+    ? { data: [], error: null }
+    : await supabaseAdmin.from(TABLES.colleges).select("id,name").in(
+      "id",
+      collegeIds,
+    );
+  if (collegesError) throw lookupFailed(collegesError.message);
+
   const { data: participants, error: participantsError } = await supabaseAdmin
     .rpc(RPCS.promotionParticipants);
   if (participantsError) throw lookupFailed(participantsError.message);
@@ -93,6 +109,11 @@ export async function listPromotions(
       return {
         ...promotion,
         price_soles: Number(promotion.price_soles),
+        college_id: course?.college_id ?? null,
+        college_name: colleges?.find((item) =>
+          item.id === course?.college_id
+        )?.name ??
+          null,
         teacher_id: teacher?.id ?? null,
         teacher_name: teacher?.full_name ?? null,
         course_id: course?.id ?? null,
@@ -111,9 +132,10 @@ async function validatedPromotion(
   context: EdgeContext,
   body: PromotionBody,
 ) {
-  const topic = await requireDemoTopic(
+  const topic = await requireCollegeTopic(
     context,
     uuid(body.topic_id, "topic_id"),
+    uuid(body.college_id, "college_id"),
   );
   const input = parsePromotionInput(body as Record<string, unknown>);
   const { count, error } = await context.supabaseAdmin
@@ -152,7 +174,7 @@ export async function createPromotion(
   return json({ promotion: data }, 201);
 }
 
-/** PUT /promotions?id= — edita el link (tema, preguntas, nota mínima, precio, intentos y código). */
+/** PUT /promotions?id= — edita el link (institución y tema, preguntas, nota mínima, precio, intentos y código). */
 export async function updatePromotion(
   request: Request,
   context: EdgeContext,

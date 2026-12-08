@@ -10,6 +10,8 @@ import { listColleges } from "../../features/colleges/api";
 import { listCourses } from "../../features/courses/api";
 import { setTopicAccess, topicAccess } from "../../features/progress/api";
 import { listUsers } from "../../features/users/api";
+import { isLearnerRole } from "../../lib/student-access";
+import type { AppRole } from "../../types/contracts";
 
 type AssignmentPanel = "topics" | "courses" | "students";
 
@@ -42,7 +44,7 @@ export function AssignmentsPage() {
 
   const collegeNames = useMemo(() => new Map(colleges.data?.map((college) => [college.id, college.name]) ?? []), [colleges.data]);
   const teachers = useMemo(() => users.data?.filter((user) => user.role === "teacher") ?? [], [users.data]);
-  const students = useMemo(() => users.data?.filter((user) => user.role === "student") ?? [], [users.data]);
+  const students = useMemo(() => users.data?.filter((user) => isLearnerRole(user.role)) ?? [], [users.data]);
   const selectedTeacher = teachers.find((teacher) => teacher.id === selectedTeacherId);
   const teacherCourses = useMemo(
     () => courses.data?.filter((course) => course.teacher_id === selectedTeacherId) ?? [],
@@ -235,7 +237,7 @@ function CoursesPanel({ courses, rows, studentSearch, courseFilter, pending, err
 }
 
 function StudentsPanel({ students, selectedStudentIds, studentSearch, hasCourses, pending, error, onStudentSearch, onToggle, onConfirm }: {
-  students: Array<{ id: string; full_name: string; user_code: string; is_active: boolean }>;
+  students: Array<{ id: string; full_name: string; user_code: string; is_active: boolean; role: AppRole }>;
   selectedStudentIds: Set<string>;
   studentSearch: string;
   hasCourses: boolean;
@@ -248,6 +250,6 @@ function StudentsPanel({ students, selectedStudentIds, studentSearch, hasCourses
   return <Card className="mt-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-bold">Asignar alumnos a este profesor</h2><p className="mt-1 text-sm text-fg-muted">Selecciona todos los alumnos que deben permanecer asignados.</p></div><Button disabled={!hasCourses || pending} onClick={onConfirm}>Confirmar asignaciones</Button></div>
     {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}{!hasCourses && <div className="mt-4"><Alert tone="info">El profesor debe tener al menos un curso antes de recibir alumnos.</Alert></div>}
     <div className="mt-4"><Field label="Alumno"><Input placeholder="Buscar alumno por nombre o código" value={studentSearch} onChange={(event) => onStudentSearch(event.target.value)} /></Field></div>
-    {students.length ? <div className="table-wrap mt-4"><table><thead><tr><th>Alumno</th><th>Código</th><th>Estado</th><th>Seleccionar</th></tr></thead><tbody>{students.map((student) => <tr key={student.id}><td><strong>{student.full_name}</strong></td><td>{student.user_code}</td><td><Badge tone={student.is_active ? "success" : "warning"}>{student.is_active ? "Activo" : "Inactivo"}</Badge></td><td><input aria-label={`Asignar a ${student.full_name}`} className="h-4 w-4 accent-primary" type="checkbox" checked={selectedStudentIds.has(student.id)} onChange={() => onToggle(student.id)} /></td></tr>)}</tbody></table></div> : <EmptyState>No hay alumnos para los filtros seleccionados.</EmptyState>}
+    {students.length ? <div className="table-wrap mt-4"><table><thead><tr><th>Alumno</th><th>Código</th><th>Estado</th><th>Seleccionar</th></tr></thead><tbody>{students.map((student) => <tr key={student.id}><td><strong>{student.full_name}</strong>{student.role === "host" && <span className="ml-2"><Badge>Anfitrión</Badge></span>}</td><td>{student.user_code}</td><td><Badge tone={student.is_active ? "success" : "warning"}>{student.is_active ? "Activo" : "Inactivo"}</Badge></td><td><input aria-label={`Asignar a ${student.full_name}`} className="h-4 w-4 accent-primary" type="checkbox" checked={selectedStudentIds.has(student.id)} onChange={() => onToggle(student.id)} /></td></tr>)}</tbody></table></div> : <EmptyState>No hay alumnos para los filtros seleccionados.</EmptyState>}
   </Card>;
 }

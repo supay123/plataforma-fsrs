@@ -1,4 +1,4 @@
-import { requireProfile } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile } from "../_shared/auth.ts";
 import { TABLES } from "../_shared/database.constants.ts";
 import { AppError, json, readJson } from "../_shared/errors.ts";
 import {
@@ -23,7 +23,7 @@ export async function createPayment(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const student = await requireProfile(context, ["student"]);
+  const student = await requireProfile(context, LEARNER_ROLES);
   const body = await readJson<CreatePaymentBody>(request);
   const plan = planId(body.plan);
   const token = yapeToken(body.token);

@@ -4,6 +4,9 @@ import type { Json } from "./database.types.ts";
 import { AppError } from "./errors.ts";
 import { isWithinDateRange, limaDate } from "./validation.ts";
 
+/** Los que estudian: se matriculan, vencen y gestionan su cuenta igual. */
+export const LEARNER_ROLES: AppRole[] = ["student", "host"];
+
 export async function requireProfile(
   context: EdgeContext,
   allowedRoles?: AppRole[],
@@ -38,7 +41,7 @@ export async function requireProfile(
 
   if (
     requireValidStudentAccess &&
-    profile.role === "student" &&
+    LEARNER_ROLES.includes(profile.role) &&
     !isWithinDateRange(
       limaDate(),
       profile.access_valid_from,

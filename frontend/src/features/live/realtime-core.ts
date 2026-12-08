@@ -7,7 +7,11 @@ export type RealtimeClient = Pick<SupabaseClient, "channel" | "removeChannel">;
 export type ConnectionStatus = "connecting" | "connected" | "disconnected";
 export type PresenceRole = "host" | "player";
 
-export interface PlayerResult { is_correct: boolean; points_earned: number; total_points: number; position: number }
+export interface PlayerResult {
+  is_correct: boolean; points_earned: number; total_points: number; position: number;
+  /** La pregunta se cerró porque se acabó su tiempo (no la cerró antes el anfitrión). */
+  time_expired: boolean;
+}
 
 /** Eventos del canal de la sala (`live-room:<sala>`). */
 export type RoomEvent =
@@ -22,7 +26,7 @@ export type RoomEvent =
 
 /** Eventos del canal del anfitrión (`live-room-host:<sala>`). */
 export type HostEvent =
-  | { type: "player_joined"; payload: { player_id: string; display_name: string } }
+  | { type: "player_joined"; payload: { player_id: string; display_name: string; is_guest: boolean } }
   | { type: "player_left"; payload: { player_id: string } }
   | { type: "answer_counts"; payload: AnswerCounts & { counts: Record<AnswerOption, number> } };
 

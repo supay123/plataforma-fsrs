@@ -7,14 +7,14 @@ const ME = "me";
 const question = (position: number): LiveQuestion => ({ position, statement: `Pregunta ${position}`, options: { A: "a", B: "b", C: "c", D: "d" } });
 const summary = (changes: Partial<RoomSummary> = {}): RoomSummary => ({
   id: "r1", code: "AS3-KJ34", status: "lobby", topic_name: "Fracciones", question_count: 3, timer_seconds: null, current_position: 0, question_started_at: null,
-  max_students: 60, lag_warning_students: 30, started_at: null, finished_at: null, revealed_at: null, ...changes,
+  max_students: 60, lag_warning_students: 30, allow_guests: true, started_at: null, finished_at: null, revealed_at: null, ...changes,
 });
 const server = (room: Partial<RoomSummary>, rest: Partial<PlayerRoomState> = {}): StudentRoomAction => ({
   type: "server_state", receivedAt: 5, state: { role: "player", server_now: "2026-12-02T10:00:00Z", room: summary(room), left: false, question: null, my_answer: null, result: null, final: null, ...rest },
 });
 const event = (e: RoomEvent, now = 10): StudentRoomAction => ({ type: "event", event: e, playerId: ME, now });
 const opened = (position: number): RoomEvent => ({ type: "question_opened", payload: { position, question_count: 3, timer_seconds: 30, started_at: "2026-12-02T10:00:05Z", server_now: "2026-12-02T10:00:05Z", question: question(position) } });
-const closed = (position: number, mine = { is_correct: true, points_earned: 980, total_points: 980, position: 1 }): RoomEvent => ({ type: "question_closed", payload: { position, results: { [ME]: mine, other: { is_correct: false, points_earned: 0, total_points: 0, position: 2 } } } });
+const closed = (position: number, mine = { is_correct: true, points_earned: 980, total_points: 980, position: 1, time_expired: false }): RoomEvent => ({ type: "question_closed", payload: { position, results: { [ME]: mine, other: { is_correct: false, points_earned: 0, total_points: 0, position: 2, time_expired: false } } } });
 const run = (...actions: StudentRoomAction[]): StudentRoomModel => actions.reduce(studentRoomReducer, initialStudentRoom);
 
 describe("studentView", () => {
@@ -43,8 +43,8 @@ describe("avisos en vivo", () => {
   });
 
   it("toma de los resultados solo los propios", () => {
-    const model = run(event(opened(1)), event(closed(1, { is_correct: false, points_earned: 0, total_points: 0, position: 4 })));
-    expect(model.result).toEqual({ is_correct: false, points_earned: 0, total_points: 0, position: 4 });
+    const model = run(event(opened(1)), event(closed(1, { is_correct: false, points_earned: 0, total_points: 0, position: 4, time_expired: false })));
+    expect(model.result).toEqual({ is_correct: false, points_earned: 0, total_points: 0, position: 4, time_expired: false });
   });
 
   it("ignora los resultados de otra pregunta", () => expect(run(event(opened(2)), event(closed(1))).status).toBe("question"));
@@ -87,7 +87,7 @@ describe("estado del servidor", () => {
   });
 
   it("una respuesta más nueva del servidor sí avanza", () => {
-    const model = run(event(opened(1)), server({ status: "results", current_position: 1 }, { question: question(1), result: { is_correct: true, points_earned: 500, total_points: 500, position: 1 } }));
+    const model = run(event(opened(1)), server({ status: "results", current_position: 1 }, { question: question(1), result: { is_correct: true, points_earned: 500, total_points: 500, position: 1, time_expired: false } }));
     expect(model.status).toBe("results");
     expect(model.result?.points_earned).toBe(500);
   });

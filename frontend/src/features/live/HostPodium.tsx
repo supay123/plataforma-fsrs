@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import type { RankingRow } from "./api";
+import { GuestTag } from "./GuestTag";
 import { podiumPlaces, restOfRanking, revealOrder, revealSchedule, type PodiumPosition } from "./podium-model";
 
 const PLACE_LABEL: Record<PodiumPosition, string> = { 1: "Primer lugar", 2: "Segundo lugar", 3: "Tercer lugar" };
@@ -59,6 +60,7 @@ export function HostPodium({ ranking, animate, climbs, onDone }: Props) {
           <div className="min-h-16 w-full text-center">
             {shown && <div className={climbs?.[position] ? "animate-rank-up" : "animate-podium-name"}>
               <p className="truncate font-semibold">{place.row.display_name}</p>
+              {place.row.is_guest && <GuestTag />}
               <p className="type-display text-2xl">{place.row.points}<span className="sr-only"> puntos</span></p>
               {climbs?.[position] ? <p className="text-sm font-semibold text-success-text">▲ {climbs[position]}<span className="sr-only"> {climbs[position] === 1 ? "puesto" : "puestos"} más arriba</span></p> : null}
             </div>}
@@ -70,7 +72,7 @@ export function HostPodium({ ranking, animate, climbs, onDone }: Props) {
     {showRest && rest.length > 0 && <ol aria-label="Resto del ranking" className="mt-8 grid animate-podium-name gap-2" start={4}>
       {rest.map((row) => <li key={row.position} className="flex items-center gap-3">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border-2 border-line-strong text-sm font-bold">{row.position}</span>
-        <span className="min-w-0 flex-1 truncate">{row.display_name}</span>
+        <div className="flex min-w-0 flex-1 items-center gap-2"><span className="truncate">{row.display_name}</span>{row.is_guest && <GuestTag />}</div>
         <span className="type-display text-lg">{row.points}</span>
         <span className="sr-only">puntos</span>
       </li>)}

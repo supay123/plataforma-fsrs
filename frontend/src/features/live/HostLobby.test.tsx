@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CurtainProvider } from "../../components/ui/curtain";
 import { ModalProvider } from "../../components/ui/modal";
 import { ToastProvider } from "../../components/ui/toast";
 import { BUSINESS } from "../../config/business";
@@ -16,12 +17,12 @@ vi.mock("./use-host-room", () => ({ useHostRoom: mocks.useHostRoom }));
 
 const room: RoomSummary = {
   id: "room-1", code: "AS3-KJ34", status: "lobby", topic_name: "Fracciones", question_count: 10, timer_seconds: null, current_position: 0,
-  question_started_at: null, max_students: 4, lag_warning_students: 2, started_at: null, finished_at: null, revealed_at: null,
+  question_started_at: null, max_students: 4, lag_warning_students: 2, allow_guests: true, started_at: null, finished_at: null, revealed_at: null,
 };
 
 function lobbyWith(names: string[], onlineCount = names.length): LobbyState {
   return names.reduce((state, name, index) => {
-    const joined = lobbyReducer(state, { type: "host_event", event: { type: "player_joined", payload: { player_id: `p${index}`, display_name: name } }, now: index * 10_000 });
+    const joined = lobbyReducer(state, { type: "host_event", event: { type: "player_joined", payload: { player_id: `p${index}`, is_guest: false, display_name: name } }, now: index * 10_000 });
     return index < onlineCount ? lobbyReducer(joined, { type: "room_event", event: { type: "presence_join", key: `p${index}`, role: "player" }, now: index * 10_000 + 1000 }) : joined;
   }, emptyLobby);
 }
@@ -29,14 +30,14 @@ let client: QueryClient;
 function show(lobby: LobbyState, status: "connected" | "disconnected" = "connected", isLoading = false) {
   mocks.useHostRoom.mockReturnValue({ state: { isLoading }, lobby, status });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ToastProvider><ModalProvider><HostLobby room={room} hostId="host-1" /></ModalProvider></ToastProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ToastProvider><ModalProvider><CurtainProvider><HostLobby room={room} hostId="host-1" /></CurtainProvider></ModalProvider></ToastProvider></QueryClientProvider>);
 }
 
 describe("HostLobby", () => {
   afterEach(cleanup);
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
-    mocks.startRoom.mockResolvedValue({});
+    mocks.startRoom.mockResolvedValue({ room });
     mocks.closeRoom.mockResolvedValue({ status: "closed" });
     mocks.removePlayer.mockResolvedValue({ status: "removed" });
     mocks.copyText.mockResolvedValue(true);
@@ -80,25 +81,29 @@ describe("HostLobby", () => {
     await waitFor(() => expect(mocks.startRoom).toHaveBeenCalledWith("room-1"));
   });
 
-  it("al empezar refresca la sala actual Y el estado de la sala, para que la pantalla de preguntas no arranque con el estado del lobby", async () => {
+  it("al empezar pinta la pregunta con la respuesta recibida y pide la lista de jugadores sin esperarla", async () => {
     const user = userEvent.setup();
+    const opened = { room: { ...room, status: "question", current_position: 1 }, question: { position: 1 }, answer_counts: null, server_now: "2026-01-01T00:00:00Z" };
+    mocks.startRoom.mockResolvedValue(opened);
     show(lobbyWith(["Juanito P. R."]));
+    client.setQueryData(["live-room-state", "room-1"], { role: "host", room, question: null });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     await user.click(screen.getByRole("button", { name: "Empezar" }));
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["live-current-room"] }));
+    await waitFor(() => expect(client.getQueryData(["live-current-room"])).toEqual(opened.room));
+    expect(client.getQueryData(["live-room-state", "room-1"])).toMatchObject({ room: opened.room, question: opened.question });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["live-room-state", "room-1"] });
   });
 
-  it("al empezar muestra la pantalla de carga sin mensajes y, si falla, vuelve al lobby", async () => {
+  it("al empezar baja el telón y, si falla, se queda en el lobby", async () => {
     const user = userEvent.setup();
-    mocks.startRoom.mockRejectedValue(new Error("falló"));
+    let fail: (error: Error) => void = () => undefined;
+    mocks.startRoom.mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
     show(lobbyWith(["Juanito P. R."]));
     await user.click(screen.getByRole("button", { name: "Empezar" }));
-    await waitFor(() => expect(screen.getByText("AS3-KJ34")).toBeInTheDocument());
-    mocks.startRoom.mockResolvedValue({});
-    await user.click(screen.getByRole("button", { name: "Empezar" }));
-    expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "Progreso de carga" })).toBeInTheDocument();
+    expect(await screen.findByRole("status", { name: "Cargando" })).toBeInTheDocument();
+    fail(new Error("falló"));
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Cargando" })).not.toBeInTheDocument(), { timeout: 2000 });
+    expect(screen.getByText("AS3-KJ34")).toBeInTheDocument();
   });
 
   it("ofrece pantalla completa cuando el navegador la permite", async () => {
@@ -149,9 +154,16 @@ describe("HostLobby", () => {
     await waitFor(() => expect(mocks.closeRoom).toHaveBeenCalledWith("room-1"));
   });
 
-  it("muestra un esqueleto mientras carga el estado", () => {
+  it("baja el telón mientras carga el estado", () => {
     show(emptyLobby, "connected", true);
-    expect(screen.getByRole("status", { name: "Cargando la sala" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Cargando" })).toBeInTheDocument();
     expect(screen.queryByText("AS3-KJ34")).not.toBeInTheDocument();
+  });
+
+  it("marca como invitado solo a quien entró sin cuenta", () => {
+    const withGuest = lobbyReducer(lobbyWith(["Pepe G."]), { type: "host_event", event: { type: "player_joined", payload: { player_id: "visita", display_name: "Pepe G.", is_guest: true } }, now: 99_000 });
+    show(withGuest);
+    expect(screen.getAllByText("Pepe G.")).toHaveLength(2);
+    expect(screen.getAllByText("Invitado")).toHaveLength(1);
   });
 });

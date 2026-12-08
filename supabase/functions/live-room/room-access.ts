@@ -17,10 +17,6 @@ const SQL_FAILURES: Record<string, { status: number; message: string }> = {
     status: 403,
     message: "Live mode is disabled for this college.",
   },
-  host_without_group: {
-    status: 409,
-    message: "The host has no group (teacher) assigned.",
-  },
   topic_not_available: {
     status: 404,
     message: "The topic is not available for this host.",
@@ -47,6 +43,15 @@ const SQL_FAILURES: Record<string, { status: number; message: string }> = {
     message: "The student is already inside another room.",
   },
   room_started: { status: 409, message: "The room already started." },
+  guests_not_allowed: {
+    status: 403,
+    message: "The room does not admit external guests.",
+  },
+  name_taken: {
+    status: 409,
+    message: "Another player already uses that name.",
+  },
+  room_full: { status: 409, message: "The room is full." },
   invalid_state: {
     status: 409,
     message: "The room is not in a state that allows this action.",
@@ -64,10 +69,6 @@ const SQL_FAILURES: Record<string, { status: number; message: string }> = {
   already_answered: {
     status: 409,
     message: "The question was already answered.",
-  },
-  timer_running: {
-    status: 409,
-    message: "The timer of the question is still running.",
   },
   code_generation_failed: {
     status: 500,
@@ -166,6 +167,7 @@ export function toRoomSummary(room: LiveRoomRow) {
     topic_name: room.topic_name,
     question_count: room.question_count,
     timer_seconds: room.timer_seconds,
+    allow_guests: room.allow_guests,
     current_position: room.current_position,
     question_started_at: room.question_started_at,
     max_students: room.max_students,
@@ -205,28 +207,34 @@ export async function broadcastLive(
   if (error) console.error("Live broadcast failed", event, error.message);
 }
 
-/** Pregunta que se abre (al empezar y en cada "siguiente"), avisada a toda la sala. */
+/**
+ * Avisa a toda la sala de la pregunta recién abierta (al empezar y en cada
+ * "siguiente") y devuelve lo que la pantalla del anfitrión necesita.
+ */
 export async function openCurrentQuestion(
   context: EdgeContext,
   roomId: string,
 ) {
   const room = await loadRoom(context, roomId);
-  const question = toPublicQuestion(
-    await loadQuestion(context, roomId, room.current_position),
-  );
-  const payload = {
+  // Las consultas independientes van a la vez: cada ida y vuelta es espera para la sala.
+  const [row, answerCounts] = await Promise.all([
+    loadQuestion(context, roomId, room.current_position),
+    loadAnswerCounts(context, roomId, room.current_position),
+  ]);
+  const question = toPublicQuestion(row);
+  const serverNow = new Date().toISOString();
+  await broadcastLive(context, liveRoomTopic(roomId), "question_opened", {
     position: room.current_position,
     question_count: room.question_count,
     timer_seconds: room.timer_seconds,
     started_at: room.question_started_at,
-    server_now: new Date().toISOString(),
+    server_now: serverNow,
     question,
+  });
+  return {
+    room: toRoomSummary(room),
+    question,
+    answer_counts: answerCounts,
+    server_now: serverNow,
   };
-  await broadcastLive(
-    context,
-    liveRoomTopic(roomId),
-    "question_opened",
-    payload,
-  );
-  return payload;
 }

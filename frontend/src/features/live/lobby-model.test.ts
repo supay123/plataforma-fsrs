@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { connectedCount, emptyLobby, insideCount, lobbyLimit, lobbyReducer, NOTICE_DEDUPE_MS, type LobbyState } from "./lobby-model";
 
-const player = (id: string, name: string, left = false) => ({ player_id: id, display_name: name, left });
-const joined = (id: string, name: string) => ({ type: "host_event" as const, event: { type: "player_joined" as const, payload: { player_id: id, display_name: name } }, now: 0 });
+const player = (id: string, name: string, left = false) => ({ player_id: id, is_guest: false, display_name: name, left });
+const joined = (id: string, name: string) => ({ type: "host_event" as const, event: { type: "player_joined" as const, payload: { player_id: id, is_guest: false, display_name: name } }, now: 0 });
 const presence = (type: "presence_join" | "presence_leave", key: string, now = 0, role: "host" | "player" = "player") => ({ type: "room_event" as const, event: { type, key, role }, now });
 const run = (state: LobbyState, ...actions: Parameters<typeof lobbyReducer>[1][]) => actions.reduce(lobbyReducer, state);
 

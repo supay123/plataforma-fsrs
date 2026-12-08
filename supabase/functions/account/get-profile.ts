@@ -1,4 +1,4 @@
-import { requireProfile } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile } from "../_shared/auth.ts";
 import { json } from "../_shared/errors.ts";
 import type { EdgeContext } from "../_shared/types.ts";
 import { loadStudentProfile } from "../_shared/student-profile.ts";
@@ -12,6 +12,6 @@ export async function getProfile(
   _request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["student"]);
+  const profile = await requireProfile(context, LEARNER_ROLES);
   return json({ profile: await loadStudentProfile(context, profile.id) });
 }

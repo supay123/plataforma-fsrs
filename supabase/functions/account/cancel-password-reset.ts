@@ -1,4 +1,4 @@
-import { requireProfile, writeAudit } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile, writeAudit } from "../_shared/auth.ts";
 import { TABLES } from "../_shared/database.constants.ts";
 import { AppError, json } from "../_shared/errors.ts";
 import type { EdgeContext } from "../_shared/types.ts";
@@ -12,7 +12,7 @@ export async function cancelPasswordReset(
   _request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["student"]);
+  const profile = await requireProfile(context, LEARNER_ROLES);
   const { error } = await context.supabaseAdmin
     .from(TABLES.passwordResetCodes)
     .delete()

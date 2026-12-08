@@ -1,4 +1,4 @@
-import { requireProfile } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile } from "../_shared/auth.ts";
 import { RPCS, TABLES } from "../_shared/database.constants.ts";
 import { emailChangeCodeEmail, sendEmail } from "../_shared/email.ts";
 import {
@@ -23,7 +23,7 @@ export async function requestEmailChange(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["student"]);
+  const profile = await requireProfile(context, LEARNER_ROLES);
   const userId = profile.id;
   const current = await loadStudentProfile(context, userId);
   const body = await readJson<RequestEmailChangeBody>(request);

@@ -7,7 +7,7 @@ export const MAX_TIMER_SECONDS = 3600;
 
 export const defaultQuestionCount = (available: number) => Math.min(DEFAULT_QUESTION_COUNT, available);
 
-export interface RoomSetupDraft { questionCount: string; timerEnabled: boolean; timerSeconds: string }
+export interface RoomSetupDraft { questionCount: string; timerEnabled: boolean; timerSeconds: string; allowGuests: boolean }
 export interface RoomSetupErrors { questionCount?: string; timerSeconds?: string }
 
 const asInteger = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : Number.NaN);
@@ -27,6 +27,7 @@ export function roomSetupBody(topicId: string, draft: RoomSetupDraft) {
   return {
     topic_id: topicId,
     question_count: Number(draft.questionCount),
+    allow_guests: draft.allowGuests,
     ...(draft.timerEnabled ? { timer_seconds: Number(draft.timerSeconds) } : {}),
   };
 }

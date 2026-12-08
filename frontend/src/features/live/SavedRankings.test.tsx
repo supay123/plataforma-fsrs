@@ -61,7 +61,7 @@ describe("SavedRankingDetail", () => {
 
   it("muestra el podio completo sin animación y permite volver", async () => {
     const user = userEvent.setup();
-    mocks.getSavedRanking.mockResolvedValue({ ranking: saved, entries: [{ position: 1, display_name: "Ana P. B.", points: 2000, correct_count: 2 }, { position: 2, display_name: "Carla P. B.", points: 1000, correct_count: 1 }, { position: 3, display_name: "Beto P. B.", points: 0, correct_count: 0 }, { position: 4, display_name: "Diego P. B.", points: 0, correct_count: 0 }] });
+    mocks.getSavedRanking.mockResolvedValue({ ranking: saved, entries: [{ position: 1, is_guest: false, display_name: "Ana P. B.", points: 2000, correct_count: 2 }, { position: 2, is_guest: false, display_name: "Carla P. B.", points: 1000, correct_count: 1 }, { position: 3, is_guest: false, display_name: "Beto P. B.", points: 0, correct_count: 0 }, { position: 4, is_guest: false, display_name: "Diego P. B.", points: 0, correct_count: 0 }] });
     const onBack = vi.fn();
     wrap(<SavedRankingDetail rankingId="r1" onBack={onBack} />);
     expect(await screen.findByRole("heading", { name: "Fracciones" })).toBeInTheDocument();

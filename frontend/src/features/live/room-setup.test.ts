@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultQuestionCount, roomSetupBody, roomSetupErrors } from "./room-setup";
 
-const draft = { questionCount: "10", timerEnabled: false, timerSeconds: "120" };
+const draft = { questionCount: "10", timerEnabled: false, timerSeconds: "120", allowGuests: true };
 
 describe("roomSetupErrors", () => {
   it("acepta la configuración por defecto", () => expect(roomSetupErrors(draft, 40)).toEqual({}));
@@ -26,6 +26,6 @@ describe("defaultQuestionCount", () => {
 });
 
 describe("roomSetupBody", () => {
-  it("sin límite de tiempo no envía el tiempo", () => expect(roomSetupBody("t1", draft)).toEqual({ topic_id: "t1", question_count: 10 }));
-  it("con límite de tiempo lo envía", () => expect(roomSetupBody("t1", { ...draft, timerEnabled: true, timerSeconds: "90" })).toEqual({ topic_id: "t1", question_count: 10, timer_seconds: 90 }));
+  it("sin límite de tiempo no envía el tiempo", () => expect(roomSetupBody("t1", draft)).toEqual({ topic_id: "t1", question_count: 10, allow_guests: true }));
+  it("con límite de tiempo lo envía", () => expect(roomSetupBody("t1", { ...draft, timerEnabled: true, timerSeconds: "90" })).toEqual({ topic_id: "t1", question_count: 10, allow_guests: true, timer_seconds: 90 }));
 });

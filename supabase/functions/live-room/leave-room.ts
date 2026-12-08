@@ -1,4 +1,3 @@
-import { requireProfile } from "../_shared/auth.ts";
 import { RPCS } from "../_shared/database.constants.ts";
 import { json, readJson } from "../_shared/errors.ts";
 import { liveHostTopic } from "../_shared/live-room.ts";
@@ -6,6 +5,7 @@ import type { EdgeContext } from "../_shared/types.ts";
 import { uuid } from "../_shared/validation.ts";
 import type { RoomActionBody } from "./interfaces.ts";
 import { broadcastLive, liveRpcFailure } from "./room-access.ts";
+import { requirePlayer } from "./player-access.ts";
 
 /**
  * POST /live-room/rooms/leave
@@ -16,7 +16,7 @@ export async function leaveRoom(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const student = await requireProfile(context, ["student"]);
+  const student = await requirePlayer(context);
   const body = await readJson<RoomActionBody>(request);
   const roomId = uuid(body.room_id, "room_id");
 
