@@ -9,7 +9,7 @@ export function TopicCascadeSelects<TGroup extends FreeModeCatalogGroup>({ group
   const course = group?.courses.find((item) => item.id === value.courseId);
   return <>
     <Field label="Grupo">
-      <Select value={value.groupId} onChange={(event) => onChange({ groupId: event.target.value, courseId: "", topicId: "" })}>
+      <Select value={value.groupId} disabled={!groups.length} onChange={(event) => onChange({ groupId: event.target.value, courseId: "", topicId: "" })}>
         <option value="">Selecciona un grupo</option>
         {groups.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </Select>

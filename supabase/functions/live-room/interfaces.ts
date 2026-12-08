@@ -12,6 +12,7 @@ export interface CreateRoomBody {
   topic_id?: unknown;
   question_count?: unknown;
   timer_seconds?: unknown;
+  allow_guests?: unknown;
 }
 
 /** Cuerpo de los endpoints que actúan sobre una sala. */

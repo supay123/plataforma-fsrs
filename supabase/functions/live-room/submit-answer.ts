@@ -1,10 +1,10 @@
-import { requireProfile } from "../_shared/auth.ts";
 import { RPCS } from "../_shared/database.constants.ts";
 import { AppError, json, readJson } from "../_shared/errors.ts";
 import type { EdgeContext } from "../_shared/types.ts";
 import { option, uuid } from "../_shared/validation.ts";
 import type { SubmitAnswerBody } from "./interfaces.ts";
 import { liveRpcFailure } from "./room-access.ts";
+import { requirePlayer } from "./player-access.ts";
 
 /**
  * POST /live-room/rooms/answer
@@ -18,7 +18,7 @@ export async function submitAnswer(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const student = await requireProfile(context, ["student"], true);
+  const student = await requirePlayer(context, true);
   const body = await readJson<SubmitAnswerBody>(request);
   const roomId = uuid(body.room_id, "room_id");
   const selectedOption = option(body.selected_option);

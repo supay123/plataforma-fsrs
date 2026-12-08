@@ -14,8 +14,8 @@ import { getLiveSettings } from "./get-settings.ts";
 import { joinRoom } from "./join-room.ts";
 import { leaveRoom } from "./leave-room.ts";
 import { listRankings } from "./list-rankings.ts";
-import { listTopics } from "./list-topics.ts";
 import { nextQuestion } from "./next-question.ts";
+import { questionCounts } from "./question-counts.ts";
 import { removePlayer } from "./remove-player.ts";
 import { revealFinal } from "./reveal-final.ts";
 import { saveLiveSettings } from "./save-settings.ts";
@@ -26,7 +26,7 @@ import { submitAnswer } from "./submit-answer.ts";
 // se crea sola (trigger) y viene desactivada.
 //   GET /live-room/settings  configuración de la institución (admin, anfitrión, estudiante)
 //   PUT /live-room/settings  modifica la configuración (admin)
-//   GET /live-room/topics    temas del grupo con preguntas, para abrir una sala (anfitrión)
+//   GET /live-room/question-counts?course_id=  preguntas por tema de un curso (anfitrión)
 //   POST /live-room/rooms                abre una sala (anfitrión)
 //   GET  /live-room/rooms/current        la sala en la que está el usuario (anfitrión, estudiante)
 //   GET  /live-room/rooms/state          estado completo de la sala (anfitrión, estudiante)
@@ -51,7 +51,7 @@ export default {
         routeRequest(request, context, "live-room", {
           "GET /settings": getLiveSettings,
           "PUT /settings": saveLiveSettings,
-          "GET /topics": listTopics,
+          "GET /question-counts": questionCounts,
           "POST /rooms": createRoom,
           "GET /rooms/current": getCurrentRoom,
           "GET /rooms/state": getRoomState,

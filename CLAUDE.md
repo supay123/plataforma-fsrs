@@ -59,9 +59,12 @@ pnpm exec supabase gen types --local --schema public > supabase/functions/_share
 - Los errores de endpoints se muestran con toast (`components/ui/toast.tsx`).
 - **Estados de carga: siempre `Skeleton`** (`components/ui/skeleton.tsx`) con la
   forma del contenido (tarjetas, filas, títulos), no `Spinner` ni textos
-  "Cargando…". Única excepción: la carga de las 20 preguntas de la práctica del
-  estudiante, que conserva su indicador propio. Cualquier otra excepción la
-  indica el usuario.
+  "Cargando…". Excepciones: la carga de las 20 preguntas de la práctica del
+  estudiante, que conserva su indicador propio, y las cargas dentro de una sala
+  del **modo en vivo**, que usan el telón con la mascota (`useCurtain` de
+  `components/ui/curtain-context.ts`; las listas siguen con `Skeleton`). El telón
+  está pensado para reutilizarse en otras secciones gamificadas. Cualquier otra
+  excepción la indica el usuario.
 - Antes de crear UI reutilizable, revisar y actualizar
   [docs/Componentes_Reutilizables.md](docs/Componentes_Reutilizables.md).
 - Solo `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `.env.local`;

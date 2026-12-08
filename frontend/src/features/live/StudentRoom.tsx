@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button } from "../../components/ui";
-import { Skeleton } from "../../components/ui/skeleton";
+import { useCurtain } from "../../components/ui/curtain-context";
 import { ModalForm } from "../../components/ui/modal-form";
 import { useModal } from "../../components/ui/use-modal";
 import { useToast } from "../../components/ui/use-toast";
@@ -22,6 +22,7 @@ export function StudentRoom({ room, userId, onLeft }: { room: RoomSummary; userI
   const { model, dispatch, error } = useStudentRoom(room.id, userId);
   const view = studentView(model);
   useRoomLeaveGuard(leaveGuardActive(model), STUDENT_LEAVE_WARNING);
+  useCurtain(view === "loading" && !error);
 
   const leave = useMutation({
     mutationFn: () => leaveRoom(room.id),
@@ -41,10 +42,11 @@ export function StudentRoom({ room, userId, onLeft }: { room: RoomSummary; userI
       await submitAnswer(room.id, model.position, option);
     } catch (failure) {
       const { code, message } = await normalizeError(failure);
-      // Si la pregunta ya cerró o ya estaba respondida, no hay nada que reintentar: se espera el resultado.
-      if (code === "question_closed" || code === "already_answered") return;
+      // Si ya estaba respondida no hay nada que corregir: se espera el resultado.
+      if (code === "already_answered") return;
+      // La respuesta no contó (por ejemplo, llegó cuando la pregunta ya había cerrado).
       dispatch({ type: "answer_failed" });
-      toast.error(message);
+      if (code !== "question_closed") toast.error(message);
     }
   };
 
@@ -60,11 +62,11 @@ export function StudentRoom({ room, userId, onLeft }: { room: RoomSummary; userI
   const startsAt = model.serverNow ? questionStartsAt(model.startedAt, model.serverNow, model.clockReceivedAt) : null;
   const content = (() => {
     switch (view) {
-      case "loading": return <div role="status" aria-busy="true" aria-label="Cargando la sala" className="grid gap-6"><Skeleton height={120} rounded="2xl" /><Skeleton height={200} rounded="2xl" /></div>;
+      case "loading": return null;
       case "lobby": return <StudentWaitingView mood="happy" onLeave={confirmLeave} leaving={leave.isPending} />;
       case "question": return model.question && <StudentQuestionView key={model.position} question={model.question} questionCount={model.questionCount} timerSeconds={model.timerSeconds} startsAt={startsAt} endsAt={endsAt} onAnswer={(option) => void answer(option)} />;
       case "waiting": return <StudentAnsweredView option={model.myAnswer} position={model.position} />;
-      case "result": return model.result && <StudentResultView result={model.result} position={model.position} />;
+      case "result": return model.result && <StudentResultView result={model.result} position={model.position} option={model.myAnswer} question={model.question} />;
       case "calculating": return <StudentWaitingView mood="thinking" event="loading" eventKey={model.position} onLeave={confirmLeave} leaving={leave.isPending}>Calculando los resultados finales…</StudentWaitingView>;
       case "final": return model.final && <StudentFinalView final={model.final} onLeave={() => leave.mutate()} leaving={leave.isPending} />;
       case "removed": return <StudentRemovedView onLeave={() => { void client.invalidateQueries({ queryKey: currentRoomQueryKey }); onLeft(); }} />;

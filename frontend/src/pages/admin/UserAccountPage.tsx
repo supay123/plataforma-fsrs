@@ -4,8 +4,9 @@ import { Link, useParams } from "react-router-dom";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "../../components/ui";
 import { PageSkeleton, Skeleton } from "../../components/ui/skeleton";
 import { useModal } from "../../components/ui/use-modal";
-import { StudentDataCard, StudentPasswordResetCard } from "../../features/users/StudentAccount";
+import { StudentDataCard, StudentPasswordResetCard, StudentRoleCard } from "../../features/users/StudentAccount";
 import { getStudentProfile, listUsers, renewAccess, resetCredentials, roleLabel, studentProfileQueryKey, updateUser } from "../../features/users/api";
+import { isLearnerRole } from "../../lib/student-access";
 import type { Credentials } from "../../types/contracts";
 
 export function UserAccountPage() {
@@ -37,12 +38,12 @@ function UserAccountForm({ user }: { user: NonNullable<Awaited<ReturnType<typeof
       void refresh();
     },
   });
-  // Del estudiante se muestra su perfil completo y, si tiene correo, se le envía un link en vez de generar un PIN.
-  const isStudent = user.role === "student";
+  // Del estudiante o anfitrión se muestra su perfil completo y, si tiene correo, se le envía un link en vez de generar un PIN.
+  const isLearner = isLearnerRole(user.role);
   const studentProfile = useQuery({
     queryKey: studentProfileQueryKey(user.id),
     queryFn: () => getStudentProfile(user.id),
-    enabled: isStudent,
+    enabled: isLearner,
   });
   const renew = useMutation({
     mutationFn: () => renewAccess({
@@ -62,9 +63,9 @@ function UserAccountForm({ user }: { user: NonNullable<Awaited<ReturnType<typeof
       description={`${roleLabel(user.role)} · ${user.user_code}`}
       actions={<Link className="text-sm font-semibold text-primary-text" to="/admin/usuarios">Volver a usuarios</Link>}
     />
-    {isStudent && studentProfile.isPending ? <Skeleton height={220} /> : <div className="grid gap-6 lg:grid-cols-2">
-      {/* Estudiante: sus datos ocupan la primera fila; credenciales y vigencia comparten la segunda. */}
-      {isStudent && studentProfile.data ? <StudentDataCard className="lg:col-span-2" user={user} profile={studentProfile.data} /> : <Card>
+    {isLearner && studentProfile.isPending ? <Skeleton height={220} /> : <div className="grid gap-6 lg:grid-cols-2">
+      {/* Estudiante o anfitrión: sus datos ocupan la primera fila; credenciales y vigencia comparten la segunda. */}
+      {isLearner && studentProfile.data ? <StudentDataCard className="lg:col-span-2" user={user} profile={studentProfile.data} /> : <Card>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-bold">Datos del usuario</h2>
           <Badge tone={user.is_active ? "success" : "warning"}>{user.is_active ? "Activo" : "Inactivo"}</Badge>
@@ -87,10 +88,10 @@ function UserAccountForm({ user }: { user: NonNullable<Awaited<ReturnType<typeof
           <Button disabled={update.isPending}>Guardar cambios</Button>
         </form>
       </Card>}
-      {isStudent && studentEmail ? <StudentPasswordResetCard user={user} email={studentEmail} /> : <Card>
+      {isLearner && studentEmail ? <StudentPasswordResetCard user={user} email={studentEmail} /> : <Card>
         <h2 className="font-bold">Credenciales</h2>
         <p className="mt-1 text-sm text-fg-muted">
-          Se generará {user.role === "student" ? "un PIN numérico de seis dígitos" : "una contraseña segura"} y se mostrará una sola vez.
+          Se generará {isLearner ? "un PIN numérico de seis dígitos" : "una contraseña segura"} y se mostrará una sola vez.
         </p>
         {credentials && <Alert tone="success">
           <strong>Nueva credencial</strong><br />{credentials.user_code} / {credentials.temporary_password}
@@ -108,7 +109,7 @@ function UserAccountForm({ user }: { user: NonNullable<Awaited<ReturnType<typeof
           Restablecer credencial
         </Button>
       </Card>}
-      {isStudent && <Card>
+      {isLearner && <Card>
         <h2 className="font-bold">Vigencia de acceso</h2>
         {/* A media columna en lg las fechas se apilan; vuelven a ir lado a lado desde xl. */}
         <form className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2" onSubmit={(event) => {
@@ -128,6 +129,7 @@ function UserAccountForm({ user }: { user: NonNullable<Awaited<ReturnType<typeof
           <Button className="sm:col-span-2 lg:col-span-1 xl:col-span-2" disabled={renew.isPending}>Renovar y reactivar</Button>
         </form>
       </Card>}
+      {(user.role === "student" || user.role === "host") && <StudentRoleCard user={{ ...user, role: user.role }} />}
     </div>}
   </>;
 }

@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useToast } from "../../components/ui/use-toast";
+import { isLiveGuest } from "../live/guest";
 import { clearAllSessionDrafts } from "../sessions/draft";
 import { queryClient } from "../../lib/query/client";
 import { supabase } from "../../lib/supabase/client";
@@ -62,8 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const revalidate = useCallback(async () => {
     const userId = currentUserId.current;
-    const { error } = await supabase.auth.getUser();
-    if (error || !userId) return;
+    const { data, error } = await supabase.auth.getUser();
+    // Un invitado de sala en vivo no tiene perfil que revisar.
+    if (error || !userId || isLiveGuest(data.user)) return;
     const nextProfile = await loadProfile(userId).catch(() => undefined);
     if (nextProfile === undefined || currentUserId.current !== userId) return;
     if (nextProfile?.is_active) {

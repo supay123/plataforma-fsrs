@@ -9,7 +9,7 @@ import { InviteStudentForm } from "../../features/invitations/InviteStudentForm"
 import { PendingInvitations } from "../../features/invitations/PendingInvitations";
 import { PaymentsToReview } from "../../features/payments/PaymentsToReview";
 import { createUser, deleteUser, listUsers, roleLabel, updateUser } from "../../features/users/api";
-import { EXPIRED_REVIEW_DAYS, studentAccess } from "../../lib/student-access";
+import { EXPIRED_REVIEW_DAYS, isLearnerRole, studentAccess } from "../../lib/student-access";
 import type { Credentials } from "../../types/contracts";
 
 // Los profesores se crean directamente; los estudiantes, por invitación.
@@ -17,24 +17,24 @@ const emptyForm = { user_code: "", full_name: "", college_id: "", password: "" }
 
 type ListedUser = Awaited<ReturnType<typeof listUsers>>[number];
 
-/** Estudiante con el plan vencido hace más de EXPIRED_REVIEW_DAYS días: el administrador decide si lo borra. */
+/** Estudiante o anfitrión con el plan vencido hace más de EXPIRED_REVIEW_DAYS días: el administrador decide si lo borra. */
 function longExpired(user: ListedUser) {
-  if (user.role !== "student") return false;
+  if (!isLearnerRole(user.role)) return false;
   const access = studentAccess(user);
   return access.state === "expired" && access.daysSinceExpiry > EXPIRED_REVIEW_DAYS;
 }
 
 function expiredLabel(user: ListedUser) {
-  if (user.role !== "student") return "";
+  if (!isLearnerRole(user.role)) return "";
   const access = studentAccess(user);
   if (access.state !== "expired") return "";
   return `Plan vencido hace ${access.daysSinceExpiry} ${access.daysSinceExpiry === 1 ? "día" : "días"}`;
 }
 
-/** Estado de la columna Acceso: la cuenta desactivada manda; luego, el plan vencido del estudiante. */
+/** Estado de la columna Acceso: la cuenta desactivada manda; luego, el plan vencido. */
 function accessBadge(user: ListedUser) {
   if (!user.is_active) return <Badge tone="warning">Inactivo</Badge>;
-  if (user.role === "student" && studentAccess(user).state === "expired") return <Badge tone="danger">Vencido</Badge>;
+  if (isLearnerRole(user.role) && studentAccess(user).state === "expired") return <Badge tone="danger">Vencido</Badge>;
   return <Badge tone="success">Activo</Badge>;
 }
 

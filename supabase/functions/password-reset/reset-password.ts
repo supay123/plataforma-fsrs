@@ -66,5 +66,15 @@ export async function resetPassword(
     });
   if (auditError) console.error("Audit log insert failed", auditError);
 
-  return json({ status: "password_updated" });
+  // La página necesita saber a qué inicio de sesión enviarlo.
+  const { data: profile, error: profileError } = await context.supabaseAdmin
+    .from(TABLES.profiles)
+    .select("role")
+    .eq("id", consumed.user_id)
+    .single();
+  if (profileError) {
+    throw new AppError(500, "password_reset_failed", profileError.message);
+  }
+
+  return json({ status: "password_updated", role: profile.role });
 }

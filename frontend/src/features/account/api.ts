@@ -1,3 +1,4 @@
+import type { AppRole } from "../../types/contracts";
 import { invokeFunction } from "../../lib/api/functions";
 import type { DocumentType } from "../complaints/model";
 
@@ -74,5 +75,5 @@ export function checkPasswordResetCode(code: string) {
 
 /** POST /password-reset: usa el link y guarda la nueva contraseña. */
 export function resetPassword(code: string, password: string) {
-  return invokeFunction<{ status: "password_updated" }, { code: string; password: string }>("password-reset", { code, password });
+  return invokeFunction<{ status: "password_updated"; role: AppRole }, { code: string; password: string }>("password-reset", { code, password });
 }

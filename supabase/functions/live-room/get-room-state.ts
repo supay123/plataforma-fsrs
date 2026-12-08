@@ -13,6 +13,7 @@ import {
   toPublicQuestion,
   toRoomSummary,
 } from "./room-access.ts";
+import { isLiveGuest } from "./player-access.ts";
 
 /**
  * GET /live-room/rooms/state?room_id=
@@ -27,29 +28,38 @@ export async function getRoomState(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["host", "student"]);
+  const user = isLiveGuest(context)
+    ? { id: context.userClaims!.id, role: "guest" as const }
+    : await requireProfile(context, ["host", "student"]);
   const roomId = uuid(
     new URL(request.url).searchParams.get("room_id"),
     "room_id",
   );
   const serverNow = new Date().toISOString();
 
-  if (profile.role === "host") {
-    const room = await loadHostRoom(context, profile, roomId);
-    const players = await loadPlayers(context, roomId);
-    const ranked = rankLivePlayers(players);
+  if (user.role === "host") {
+    const room = await loadHostRoom(context, user, roomId);
     const hasQuestion = room.current_position > 0;
-    const question = hasQuestion
-      ? await loadQuestion(context, roomId, room.current_position)
-      : null;
-    const { data: questionAnswers, error: answersError } =
+    const [
+      players,
+      question,
+      { data: questionAnswers, error: answersError },
+      answerCounts,
+    ] = await Promise.all([
+      loadPlayers(context, roomId),
+      hasQuestion ? loadQuestion(context, roomId, room.current_position) : null,
       room.status === "results"
-        ? await context.supabaseAdmin
+        ? context.supabaseAdmin
           .from(TABLES.liveRoomAnswers)
           .select("player_id,is_correct,points")
           .eq("room_id", roomId)
           .eq("position", room.current_position)
-        : { data: [], error: null };
+        : { data: [], error: null },
+      hasQuestion
+        ? loadAnswerCounts(context, roomId, room.current_position)
+        : null,
+    ]);
+    const ranked = rankLivePlayers(players);
     if (answersError) {
       throw new AppError(500, "live_answers_failed", answersError.message);
     }
@@ -74,6 +84,7 @@ export async function getRoomState(
       players: players.map((player) => ({
         player_id: player.player_id,
         display_name: player.display_name,
+        is_guest: player.is_guest,
         left: player.left_at !== null,
       })),
       question: question && {
@@ -85,15 +96,14 @@ export async function getRoomState(
           }
           : {}),
       },
-      answer_counts: hasQuestion
-        ? await loadAnswerCounts(context, roomId, room.current_position)
-        : null,
+      answer_counts: answerCounts,
       ranking: room.status === "results"
         ? ranked.map((player) => ({
           position: player.position,
           previous_position: previousPositions.get(player.player_id) ??
             player.position,
           display_name: player.display_name,
+          is_guest: player.is_guest,
           points: player.points,
         }))
         : null,
@@ -101,6 +111,7 @@ export async function getRoomState(
         ? ranked.map((player) => ({
           position: player.position,
           display_name: player.display_name,
+          is_guest: player.is_guest,
           points: player.points,
           correct_count: player.correct_count,
         }))
@@ -110,10 +121,10 @@ export async function getRoomState(
 
   const room = await loadRoom(context, roomId);
   const players = await loadPlayers(context, roomId);
-  const me = players.find((player) => player.player_id === profile.id);
+  const me = players.find((player) => player.player_id === user.id);
   if (!me) throw new AppError(404, "room_not_found", "Room not found.");
   const myPosition =
-    rankLivePlayers(players).find((player) => player.player_id === profile.id)!
+    rankLivePlayers(players).find((player) => player.player_id === user.id)!
       .position;
 
   const showsQuestion = room.status === "question" ||
@@ -125,7 +136,7 @@ export async function getRoomState(
       .select("selected_option,is_correct,points")
       .eq("room_id", roomId)
       .eq("position", room.current_position)
-      .eq("player_id", profile.id)
+      .eq("player_id", user.id)
       .maybeSingle()
     : { data: null, error: null };
   if (error) throw new AppError(500, "live_answers_failed", error.message);
@@ -147,6 +158,7 @@ export async function getRoomState(
         points_earned: answer?.points ?? 0,
         total_points: me.points,
         position: myPosition,
+        time_expired: room.question_time_expired,
       }
       : null,
     final: room.revealed_at

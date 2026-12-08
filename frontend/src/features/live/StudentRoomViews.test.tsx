@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LIVE_TIPS } from "./live-tips";
 import { StudentAnsweredView, StudentClosedView, StudentFinalView, StudentResultView, StudentWaitingView } from "./StudentRoomViews";
 
+const answered = { option: "B" as const, question: { position: 1, statement: "¿Cuánto?", options: { A: "Uno", B: "Dos", C: "Tres", D: "Cuatro" } } };
+
 describe("pantallas del estudiante", () => {
   afterEach(cleanup);
 
@@ -32,26 +34,40 @@ describe("pantallas del estudiante", () => {
   });
 
   it("acertó: lo celebra con los puntos ganados, sus puntos totales y su puesto", () => {
-    render(<StudentResultView position={1} result={{ is_correct: true, points_earned: 980, total_points: 1980, position: 3 }} />);
+    render(<StudentResultView position={1} {...answered} result={{ is_correct: true, points_earned: 980, total_points: 1980, position: 3, time_expired: false }} />);
     expect(screen.getByText(/¡Respondiste bien! \+980 puntos/)).toBeInTheDocument();
     expect(screen.getByLabelText("Tienes 1980 puntos")).toBeInTheDocument();
     expect(screen.getByLabelText("Vas en el puesto 3")).toBeInTheDocument();
   });
 
   it("falló: lo anima y muestra +0 puntos", () => {
-    render(<StudentResultView position={1} result={{ is_correct: false, points_earned: 0, total_points: 500, position: 2 }} />);
+    render(<StudentResultView position={1} {...answered} result={{ is_correct: false, points_earned: 0, total_points: 500, position: 2, time_expired: false }} />);
     expect(screen.getByText(/Qué mal, ya lo vas a conseguir\. \+0 puntos/)).toBeInTheDocument();
     expect(screen.getByLabelText("Tienes 500 puntos")).toBeInTheDocument();
     expect(screen.getByLabelText("Vas en el puesto 2")).toBeInTheDocument();
   });
 
+  it("muestra solo la alternativa elegida, en verde o rojo, sin revelar la correcta", () => {
+    render(<StudentResultView position={1} {...answered} result={{ is_correct: false, points_earned: 0, total_points: 0, position: 2, time_expired: false }} />);
+    expect(screen.getByText("Dos")).toBeInTheDocument();
+    expect(screen.getByLabelText("Incorrecta")).toBeInTheDocument();
+    expect(screen.getByTestId("result-glow")).toHaveAttribute("data-result", "wrong");
+    expect(screen.queryByText("Uno")).not.toBeInTheDocument();
+  });
+
+  it.each([[true, "Se acabó el tiempo"], [false, "No respondiste"]])("sin respuesta (tiempo agotado: %s) lo dice y no hay resplandor", (timeExpired, message) => {
+    render(<StudentResultView position={1} {...answered} option={null} result={{ is_correct: false, points_earned: 0, total_points: 0, position: 2, time_expired: timeExpired }} />);
+    expect(screen.getByText(new RegExp(message))).toBeInTheDocument();
+    expect(screen.queryByTestId("result-glow")).not.toBeInTheDocument();
+  });
+
   it("nunca dice cuántos estudiantes hay en la sala", () => {
-    render(<StudentResultView position={1} result={{ is_correct: true, points_earned: 100, total_points: 100, position: 4 }} />);
+    render(<StudentResultView position={1} {...answered} result={{ is_correct: true, points_earned: 100, total_points: 100, position: 4, time_expired: false }} />);
     expect(screen.queryByText(/de \d+ estudiantes|participantes|\/ ?\d+/i)).not.toBeInTheDocument();
   });
 
   it("con 1 punto usa el singular", () => {
-    render(<StudentResultView position={1} result={{ is_correct: true, points_earned: 1, total_points: 1, position: 1 }} />);
+    render(<StudentResultView position={1} {...answered} result={{ is_correct: true, points_earned: 1, total_points: 1, position: 1, time_expired: false }} />);
     expect(screen.getByText(/\+1 punto$/)).toBeInTheDocument();
   });
 

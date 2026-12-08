@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { BookOpen, Building2, GraduationCap, History, ListChecks, LogOut, Medal, Menu, PanelLeftClose, Radio, Route as RouteIcon, Settings, Tag, Trophy, Users } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { useLiveSettings } from "../../features/live/use-live-settings";
@@ -8,12 +8,14 @@ import { useRankingSettings } from "../../features/ranking/use-ranking-visible";
 import { PlanExpiryBanner } from "../../features/payments/PlanExpiryBanner";
 import { preloadMascot } from "../../features/sessions/preload-mascot";
 import { roleLabel } from "../../features/users/api";
+import { isLearnerRole } from "../../lib/student-access";
 import type { AppRole } from "../../types/contracts";
 import { useTheme } from "../../lib/theme/theme-context";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { useModal } from "../ui/use-modal";
 import { Logo } from "./Logo";
 import { PortalModeContext, type LeaveWarning, type PortalModeApi } from "./portal-mode";
+import { usePortalRoot } from "./use-portal-root";
 
 type NavItem = { to: string; label: string; icon: typeof Users };
 
@@ -21,7 +23,7 @@ const links: Record<AppRole, NavItem[]> = {
   admin: [{ to: "/admin/usuarios", label: "Usuarios", icon: Users }, { to: "/admin/cursos", label: "Cursos", icon: BookOpen }, { to: "/admin/colegios", label: "Colegios", icon: Building2 }, { to: "/admin/asignaciones", label: "Asignaciones", icon: ListChecks }, { to: "/admin/ruta", label: "Modo ruta", icon: RouteIcon }, { to: "/admin/promociones", label: "Promociones", icon: Tag }],
   teacher: [{ to: "/profesor/cursos", label: "Cursos", icon: BookOpen }, { to: "/profesor/estudiantes", label: "Estudiantes", icon: Users }, { to: "/profesor/ruta", label: "Modo ruta", icon: RouteIcon }],
   student: [{ to: "/estudiante", label: "Mi aprendizaje", icon: GraduationCap }, { to: "/estudiante/logros", label: "Mis logros", icon: Trophy }, { to: "/estudiante/ruta", label: "Modo ruta", icon: RouteIcon }],
-  host: [{ to: "/anfitrion", label: "Crear la sala", icon: Radio }, { to: "/anfitrion/historial", label: "Historial", icon: History }],
+  host: [{ to: "/anfitrion", label: "Mis cursos", icon: BookOpen }, { to: "/anfitrion/historial", label: "Historial", icon: History }],
 };
 const settingsPath: Record<AppRole, string> = { admin: "/admin/configuracion", teacher: "/profesor/configuracion", student: "/estudiante/configuracion", host: "/anfitrion/configuracion" };
 const rankingPath: Record<AppRole, string> = { admin: "", teacher: "/profesor/ranking", student: "/estudiante/ranking", host: "" };
@@ -52,12 +54,7 @@ function MascotHead({ className }: { className?: string }) {
 export function PortalLayout({ role }: { role: AppRole }) {
   // Toasts y modales se montan fuera de esta pantalla: también heredan el estilo desde <html>.
   const { mode } = useTheme();
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    const added = ["portal", ...(mode === "dark" ? ["dark"] : [])].filter((name) => !root.classList.contains(name));
-    root.classList.add(...added);
-    return () => root.classList.remove(...added);
-  }, [mode]);
+  usePortalRoot(mode === "dark");
   // El estudiante practica con la mascota 3D: se baja en segundo plano, sin competir con la carga inicial.
   useEffect(() => {
     if (role !== "student") return;
@@ -177,7 +174,7 @@ export function PortalLayout({ role }: { role: AppRole }) {
       <div className="min-w-0">
         {!focus && mobileHeader}
         <main className={clsx("p-4 md:p-8", focus ? "pb-20" : clsx("md:pb-16", hasMobileMenu ? "pb-8" : "pb-20"))}>
-          <div className="@container mx-auto max-w-7xl">{role === "student" && profile && <PlanExpiryBanner profile={profile} />}<Outlet /></div>
+          <div className="@container mx-auto max-w-7xl">{isLearnerRole(role) && profile && <PlanExpiryBanner profile={profile} />}<Outlet /></div>
         </main>
       </div>
       {bottomBar}

@@ -5,10 +5,10 @@ import { PageSkeleton } from "../../components/ui/skeleton";
 import { useModal } from "../../components/ui/use-modal";
 import { useToast } from "../../components/ui/use-toast";
 import { useAuth } from "../../features/auth/AuthProvider";
-import { getCurrentRoom, leaveRoom } from "../../features/live/api";
+import { leaveRoom } from "../../features/live/api";
 import { JoinRoomForm } from "../../features/live/JoinRoomForm";
 import { ResumeRoomCard } from "../../features/live/ResumeRoomCard";
-import { currentRoomQueryKey } from "../../features/live/room-queries";
+import { currentRoomQuery, currentRoomQueryKey } from "../../features/live/room-queries";
 import { StudentRoom } from "../../features/live/StudentRoom";
 import { useLiveSettings } from "../../features/live/use-live-settings";
 import { normalizeError } from "../../lib/api/errors";
@@ -20,7 +20,7 @@ export function StudentLivePage() {
   const modal = useModal();
   const toast = useToast();
   const settings = useLiveSettings(true);
-  const room = useQuery({ queryKey: currentRoomQueryKey, queryFn: getCurrentRoom });
+  const room = useQuery(currentRoomQuery);
   // Quien entra a una sala en esta visita pasa directo a ella; quien llega y ya estaba dentro elige si vuelve o sale.
   const [entered, setEntered] = useState(false);
   const leaveCurrent = useMutation({
@@ -29,10 +29,12 @@ export function StudentLivePage() {
     onError: async (error) => toast.error((await normalizeError(error)).message),
   });
 
-  if (settings.isLoading || room.isLoading || !profile) return <PageSkeleton rows={1} rowHeight={200} />;
+  if (settings.isLoading || !room.isFetchedAfterMount || !profile) return <PageSkeleton rows={1} rowHeight={200} />;
   const failure = settings.error ?? room.error;
+  const insideRoom = Boolean(room.data) && entered;
   return <>
-    <PageHeader title="En vivo" description="Responde las mismas preguntas que tus compañeros, al mismo tiempo." />
+    {/* Dentro de la sala no hay título: en un celular le quitaría sitio a las alternativas. */}
+    {!insideRoom && <PageHeader title="En vivo" description="Responde las mismas preguntas que tus compañeros, al mismo tiempo." />}
     {failure ? <Alert tone="error">{failure.message}</Alert>
       : room.data
         ? entered

@@ -6,11 +6,8 @@ import { uuid } from "../_shared/validation.ts";
 import type { RoomActionBody } from "./interfaces.ts";
 import {
   liveRpcFailure,
-  loadAnswerCounts,
   loadHostRoom,
-  loadRoom,
   openCurrentQuestion,
-  toRoomSummary,
 } from "./room-access.ts";
 
 /**
@@ -35,11 +32,5 @@ export async function startRoom(
     throw liveRpcFailure(error, { max_students: current.max_students });
   }
 
-  const opened = await openCurrentQuestion(context, roomId);
-  return json({
-    room: toRoomSummary(await loadRoom(context, roomId)),
-    question: opened.question,
-    answer_counts: await loadAnswerCounts(context, roomId, opened.position),
-    server_now: opened.server_now,
-  });
+  return json(await openCurrentQuestion(context, roomId));
 }

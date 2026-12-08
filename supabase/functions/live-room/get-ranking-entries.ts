@@ -30,7 +30,7 @@ export async function getRankingEntries(
   }
   const { data: entries, error } = await context.supabaseAdmin
     .from(TABLES.liveRankingEntries)
-    .select("position,display_name,points,correct_count")
+    .select("position,display_name,is_guest,points,correct_count")
     .eq("ranking_id", rankingId)
     .order("position");
   if (error) throw new AppError(500, "live_rankings_failed", error.message);

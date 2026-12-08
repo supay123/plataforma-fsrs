@@ -1,4 +1,4 @@
-import { requireProfile, writeAudit } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile, writeAudit } from "../_shared/auth.ts";
 import { TABLES } from "../_shared/database.constants.ts";
 import { AppError, json, readJson } from "../_shared/errors.ts";
 import { parseStudentProfile } from "../_shared/registration.ts";
@@ -16,7 +16,7 @@ export async function updateProfile(
   request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  const profile = await requireProfile(context, ["student"]);
+  const profile = await requireProfile(context, LEARNER_ROLES);
   const body = await readJson<UpdateProfileBody>(request);
   const input = parseStudentProfile(body as Record<string, unknown>);
 

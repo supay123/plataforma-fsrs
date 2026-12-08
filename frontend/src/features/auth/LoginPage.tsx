@@ -10,7 +10,8 @@ import { useToast } from "../../components/ui/use-toast";
 import { requestPasswordResetLink } from "../account/api";
 import { EMAIL_PATTERN } from "../registration/rules";
 import { normalizeError } from "../../lib/api/errors";
-import { studentAccess } from "../../lib/student-access";
+import { PORTAL_HOME } from "../../lib/portal-paths";
+import { isLearnerRole, studentAccess } from "../../lib/student-access";
 import type { AppRole, Credentials } from "../../types/contracts";
 import { PracticeMascot } from "../sessions/PracticeMascot";
 import { getRecoveryQuestion, recoverPassword } from "./api";
@@ -18,12 +19,7 @@ import { useAuth } from "./AuthProvider";
 
 const schema = z.object({ code: z.string().trim().min(1, "Completa este campo."), password: z.string().min(6, "Debe tener al menos 6 caracteres.") });
 type Values = z.infer<typeof schema>;
-const portal = {
-  admin: { label: "Administrador", path: "/admin" },
-  teacher: { label: "Profesor", path: "/profesor" },
-  student: { label: "Estudiante", path: "/estudiante" },
-  host: { label: "Anfitrión", path: "/anfitrion" },
-} as const;
+const portalLabel: Record<AppRole, string> = { admin: "Administrador", teacher: "Profesor", student: "Estudiante", host: "Anfitrión" };
 const covers: Record<AppRole, AuthCover> = {
   admin: { title: "Todo tu colegio en un solo lugar", description: "Gestiona colegios, profesores y estudiantes desde un mismo panel." },
   teacher: { title: "Enseña con datos, no con suposiciones", description: "Arma tus cursos, importa tus preguntas y sigue el avance de cada estudiante." },
@@ -44,24 +40,24 @@ export function LoginPage({ role }: { role: AppRole }) {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema) });
   // Estudiantes y anfitriones entran con su correo; administradores y profesores, con su código.
-  const emailLogin = role === "student" || role === "host";
-  const access = auth.profile?.role === "student" ? studentAccess(auth.profile).state : "active";
-  if (!auth.loading && auth.profile?.is_active && access === "expired") return <Navigate to="/estudiante/renovar" replace />;
-  if (!auth.loading && auth.profile?.is_active && access === "active") return <Navigate to={portal[auth.profile.role].path} replace />;
+  const emailLogin = isLearnerRole(role);
+  const access = auth.profile && isLearnerRole(auth.profile.role) ? studentAccess(auth.profile).state : "active";
+  if (!auth.loading && auth.profile?.is_active && access === "expired") return <Navigate to={`${PORTAL_HOME[auth.profile.role]}/renovar`} replace />;
+  if (!auth.loading && auth.profile?.is_active && access === "active") return <Navigate to={PORTAL_HOME[auth.profile.role]} replace />;
   const submit = handleSubmit(async (values) => {
-    try { setError(""); await auth.login(values.code, values.password, role); navigate(portal[role].path, { replace: true }); }
+    try { setError(""); await auth.login(values.code, values.password, role); navigate(PORTAL_HOME[role], { replace: true }); }
     catch (reason) { setError((await normalizeError(reason)).message); }
   });
   return <AuthLayout dark cover={covers[role]}>
       {recovering
-        ? role === "student"
+        ? emailLogin
           ? <EmailRecoveryForm onBack={() => setRecovering(false)} />
           : <RecoveryForm role={role} onBack={() => setRecovering(false)} />
         : <>
           {role === "student" && <PracticeMascot size={72} className="mb-3"
             event={error ? "wrong" : searchParams.get("pago") === "confirmado" || searchParams.get("invitacion") === "aceptada" ? "streak" : "rest"}
             gaze={focusedField === "code" ? CODE_FIELD_GAZE : focusedField === "password" ? PASSWORD_FIELD_GAZE : null} />}
-          <h1 className="type-display text-2xl">Acceso de {portal[role].label}</h1>
+          <h1 className="type-display text-2xl">Acceso de {portalLabel[role]}</h1>
           <p className="mt-2 text-sm text-fg-muted">{emailLogin ? "Ingresa con tu correo, o con el código que te dio tu institución." : "Ingresa con el código entregado por la institución."}</p>
           <form onSubmit={submit} onFocus={(event) => setFocusedField(event.target.getAttribute("name"))} onBlur={() => setFocusedField(null)} className="mt-6 grid gap-4">
             {(searchParams.get("acceso") === "vencido" || access === "not_started") &&
@@ -76,9 +72,7 @@ export function LoginPage({ role }: { role: AppRole }) {
             <Field label={emailLogin ? "Correo" : "Código"} error={errors.code?.message}><Input autoComplete="username" icon={emailLogin ? <Mail size={20} /> : <User size={20} />} placeholder={emailLogin ? "tu@correo.com" : "Tu código"} {...register("code")} /></Field>
             <Field label="Contraseña" error={errors.password?.message}><PasswordInput autoComplete="current-password" icon={<LockKeyhole size={20} />} placeholder="Contraseña" {...register("password")} /></Field>
             <Button disabled={isSubmitting}>{isSubmitting ? "Ingresando…" : "Ingresar"}</Button>
-            {role === "host"
-              ? <p className="text-center text-sm text-fg-muted">¿Olvidaste tu contraseña? Pídele a tu institución que la restablezca.</p>
-              : <button type="button" className="text-sm font-semibold text-primary-text hover:text-fg" onClick={() => { setError(""); setRecovering(true); }}>¿Olvidaste tu contraseña?</button>}
+            <button type="button" className="text-sm font-semibold text-primary-text hover:text-fg" onClick={() => { setError(""); setRecovering(true); }}>¿Olvidaste tu contraseña?</button>
             {role === "student" && <p className="text-center text-sm text-fg-muted">¿No tienes una cuenta? <Link className="font-semibold text-primary-text hover:text-fg" to="/estudiante/sign-up">Regístrate</Link></p>}          </form>
         </>}
   </AuthLayout>;
@@ -88,7 +82,7 @@ function BackToLogin({ onBack }: { onBack: () => void }) {
   return <p className="text-center text-sm text-fg-muted">¿Ya recordaste tu contraseña? <button type="button" className="font-semibold text-primary-text hover:text-fg" onClick={onBack}>Inicia sesión</button></p>;
 }
 
-/** Estudiantes: reciben en su correo un link para crear una nueva contraseña. */
+/** Estudiantes y anfitriones: reciben en su correo un link para crear una nueva contraseña. */
 function EmailRecoveryForm({ onBack }: { onBack: () => void }) {
   const toast = useToast();
   const [email, setEmail] = useState("");

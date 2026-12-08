@@ -61,5 +61,7 @@ export function assertCredential(
 export function generateCredential(
   role: "admin" | "teacher" | "student" | "host",
 ): string {
-  return role === "student" ? generatePin() : generatePassword();
+  return role === "student" || role === "host"
+    ? generatePin()
+    : generatePassword();
 }

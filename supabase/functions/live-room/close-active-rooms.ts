@@ -17,20 +17,29 @@ export async function closeActiveRooms(
   context: EdgeContext,
 ): Promise<Response> {
   const host = await requireProfile(context, ["host"]);
+  const closed = await closeOpenRooms(context, host.id);
+  return json({ status: "closed", closed });
+}
+
+/** Cierra las salas abiertas de un anfitrión, avisando a quienes están dentro. */
+export async function closeOpenRooms(
+  context: EdgeContext,
+  hostId: string,
+): Promise<number> {
   const { data: rooms, error } = await context.supabaseAdmin
     .from(TABLES.liveRooms)
     .select("id")
-    .eq("host_id", host.id)
+    .eq("host_id", hostId)
     .in("status", OPEN_STATUSES);
   if (error) throw new AppError(500, "live_room_lookup_failed", error.message);
 
   for (const room of rooms) {
     const { error: closeError } = await context.supabaseAdmin.rpc(
       RPCS.liveCloseRoom,
-      { p_room_id: room.id, p_host_id: host.id },
+      { p_room_id: room.id, p_host_id: hostId },
     );
     if (closeError) throw liveRpcFailure(closeError);
     await broadcastLive(context, liveRoomTopic(room.id), "room_closed", {});
   }
-  return json({ status: "closed", closed: rooms.length });
+  return rooms.length;
 }

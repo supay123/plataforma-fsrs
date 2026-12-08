@@ -1,5 +1,6 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withAppSupabase } from "../_shared/server.ts";
+import { LEARNER_ROLES } from "../_shared/auth.ts";
 import { RPCS } from "../_shared/database.constants.ts";
 import { AppError, handle, json, readJson } from "../_shared/errors.ts";
 import {
@@ -45,9 +46,9 @@ export default {
 
         if (!profile || !profile.is_active) throw invalid();
         if (expectedRole && profile.role !== expectedRole) throw invalid();
-        // Un estudiante con el plan vencido sí entra: solo podrá renovarlo.
+        // Con el plan vencido sí se entra: solo podrá renovarlo.
         if (
-          profile.role === "student" &&
+          LEARNER_ROLES.includes(profile.role) &&
           !isWithinDateRange(
             limaDate(),
             profile.access_valid_from,

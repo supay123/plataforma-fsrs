@@ -20,3 +20,8 @@ export interface UpdateStudentGroupBody {
   user_id?: unknown;
   teacher_id?: unknown;
 }
+
+export interface UpdateStudentRoleBody {
+  user_id?: unknown;
+  role?: unknown;
+}

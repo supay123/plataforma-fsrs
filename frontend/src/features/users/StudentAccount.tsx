@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, Field, Input, Select } from "../../componen
 import { useModal } from "../../components/ui/use-modal";
 import { useToast } from "../../components/ui/use-toast";
 import { normalizeError } from "../../lib/api/errors";
+import { PORTAL_HOME } from "../../lib/portal-paths";
 import { secondsUntil, useNow } from "../../lib/use-now";
 import type { PasswordResetDelivery } from "../account/api";
 import { DOCUMENT_TYPES } from "../complaints/model";
@@ -16,7 +17,7 @@ import { SERVER_FIELD_MESSAGES, documentIsValid, documentIssue, studentFields } 
 import { normalizeIdentityDocument } from "../registration/rules";
 import {
   cancelStudentPasswordReset, requestStudentPasswordReset, studentProfileQueryKey, updateStudentEmail, updateStudentGroup,
-  updateStudentProfile, updateUser, type AdminStudentProfile,
+  updateStudentProfile, updateStudentRole, updateUser, type AdminStudentProfile,
 } from "./api";
 
 interface StudentUser { id: string; full_name: string; user_code: string; is_active: boolean }
@@ -100,7 +101,7 @@ export function StudentDataCard({ user, profile, className }: { user: StudentUse
       if (teacher) await updateStudentGroup({ user_id: user.id, teacher_id: teacher.id });
       if (code !== user.user_code) await updateUser({ user_id: user.id, user_code: code });
       reset({ ...values, email: email ?? values.email, user_code: code });
-      toast.success("Guardamos los datos del estudiante.");
+      toast.success("Guardamos sus datos.");
     } catch (reason) {
       const error = await normalizeError(reason);
       const field = (error.details as { field?: string } | undefined)?.field;
@@ -171,6 +172,44 @@ export function StudentDataCard({ user, profile, className }: { user: StudentUse
       </div>
       <Button disabled={isSubmitting || !isDirty}>{isSubmitting ? "Guardando…" : "Guardar cambios"}</Button>
     </form>
+  </Card>;
+}
+
+/** Pasa de estudiante a anfitrión o al revés. Antes de hacerlo advierte qué datos se borran. */
+export function StudentRoleCard({ user }: { user: StudentUser & { role: "student" | "host" } }) {
+  const toast = useToast();
+  const modal = useModal();
+  const client = useQueryClient();
+  const nextRole = user.role === "student" ? "host" : "student";
+  const nextLabel = nextRole === "host" ? "anfitrión" : "estudiante";
+
+  const change = async () => {
+    try {
+      await updateStudentRole({ user_id: user.id, role: nextRole });
+      toast.success(`${user.full_name} ahora es ${nextLabel}.`);
+      await client.invalidateQueries({ queryKey: ["users"] });
+    } catch (reason) { toast.error((await normalizeError(reason)).message); }
+  };
+
+  return <Card>
+    <h2 className="font-bold">Rol</h2>
+    <p className="mt-1 text-sm text-fg-muted">
+      {user.role === "student"
+        ? "Un anfitrión dirige salas en vivo en lugar de practicar. Su profesor no lo ve."
+        : "Un estudiante practica en la plataforma y participa en las salas en vivo."}
+    </p>
+    <Button type="button" variant="secondary" className="mt-4" onClick={() => modal.warning({
+      title: `Cambiar a ${nextLabel}`,
+      confirmLabel: "Cambiar y borrar datos",
+      mascot: "wrong",
+      body: <>
+        <p><strong>{user.role === "student"
+          ? "Se borrarán de inmediato sus prácticas, repasos, progreso, niveles, medallas y logros."
+          : "Se borrarán de inmediato sus salas y los resultados guardados en su historial."}</strong> No se puede deshacer.</p>
+        <p className="mt-2">Conserva su cuenta, sus datos, sus grupos, su vigencia y sus pagos. Se cerrará su sesión y deberá ingresar por el acceso de {nextLabel} ({PORTAL_HOME[nextRole]}/login).</p>
+      </>,
+      onConfirm: change,
+    })}>Cambiar a {nextLabel}</Button>
   </Card>;
 }
 

@@ -1,6 +1,7 @@
 import { json } from "../_shared/errors.ts";
 import { buildCatalog } from "../_shared/free-mode.ts";
-import { loadDemoCatalogSource } from "../_shared/free-mode-catalog.ts";
+import { demoCollegeId } from "../_shared/demo-college.ts";
+import { loadCatalogSource } from "../_shared/free-mode-catalog.ts";
 import type { EdgeContext } from "../_shared/types.ts";
 
 /**
@@ -12,5 +13,6 @@ export async function getCatalog(
   _request: Request,
   context: EdgeContext,
 ): Promise<Response> {
-  return json({ groups: buildCatalog(await loadDemoCatalogSource(context)) });
+  const source = await loadCatalogSource(context, await demoCollegeId(context));
+  return json({ groups: buildCatalog(source) });
 }

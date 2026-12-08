@@ -1,8 +1,9 @@
 import clsx from "clsx";
-import { useLayoutEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTheme } from "../../lib/theme/theme-context";
 import { Logo } from "./Logo";
+import { usePortalRoot } from "./use-portal-root";
 
 export type AuthCover = { title: string; description: string };
 
@@ -25,13 +26,7 @@ const DEFAULT_COVER: AuthCover = {
 export function AuthLayout({ children, wide = false, action, cover = DEFAULT_COVER, dark = false }: { children: ReactNode; wide?: boolean; action?: ReactNode; cover?: AuthCover; dark?: boolean }) {
   const { mode } = useTheme();
   const isDark = mode === "dark";
-  useLayoutEffect(() => {
-    if (!dark) return;
-    const root = document.documentElement;
-    const added = ["portal", ...(isDark ? ["dark"] : [])].filter((name) => !root.classList.contains(name));
-    root.classList.add(...added);
-    return () => root.classList.remove(...added);
-  }, [dark, isDark]);
+  usePortalRoot(isDark, dark);
   return <div className={clsx("grid min-h-screen lg:grid-cols-2", dark ? clsx("portal bg-base text-on-base", isDark && "dark") : "bg-white text-slate-900", wide && "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]")}>
     {/* En móvil el formulario ocupa la primera pantalla; la portada aparece al hacer scroll. */}
     <main className="flex min-h-svh min-w-0 flex-col px-4 py-6 sm:px-10 lg:min-h-0">

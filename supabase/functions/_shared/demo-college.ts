@@ -1,3 +1,4 @@
+import { requireCollegeTopic } from "./college-topic.ts";
 import { TABLES } from "./database.constants.ts";
 import { AppError } from "./errors.ts";
 import { DEMO_COLLEGE_CODE } from "./free-mode.ts";
@@ -27,26 +28,9 @@ export async function requireDemoTopic(
   context: EdgeContext,
   topicId: string,
 ): Promise<{ id: string; name: string }> {
-  const collegeId = await demoCollegeId(context);
-  const { supabaseAdmin } = context;
-  const { data: topic, error } = await supabaseAdmin
-    .from(TABLES.topics)
-    .select("id,name,course_id")
-    .eq("id", topicId)
-    .eq("status", "active")
-    .maybeSingle();
-  if (error) throw new AppError(500, "free_mode_lookup_failed", error.message);
-  const { data: course } = topic
-    ? await supabaseAdmin
-      .from(TABLES.courses)
-      .select("id")
-      .eq("id", topic.course_id)
-      .eq("college_id", collegeId)
-      .eq("status", "active")
-      .maybeSingle()
-    : { data: null };
-  if (!topic || !course) {
-    throw new AppError(404, "topic_not_found", "Topic not found.");
-  }
-  return { id: topic.id, name: topic.name };
+  return await requireCollegeTopic(
+    context,
+    topicId,
+    await demoCollegeId(context),
+  );
 }

@@ -114,6 +114,7 @@ principal es `type="submit"`, así que también se envía con Enter.
 - Se controla desde el componente padre: se muestra solo cuando su estado está
   abierto (`{open && <ModalForm …>}`), no necesita provider.
 - `dismissible={false}` lo hace obligatorio: sin X, «Cancelar», Escape ni clic en el fondo; solo se cierra al enviar (lo usa `LeadModal`).
+- `confirmDisabled` bloquea solo el envío (botón y Enter) mientras faltan datos; el modal se puede seguir cerrando.
 
 | Prop | Tipo | Descripción |
 | --- | --- | --- |
@@ -295,6 +296,13 @@ de cada etapa y salta cuando termina de verdad la descarga o el descifrado. A
 los 20 s avisa "Esto a veces puede tardar"; al minuto pide contactar al negocio
 (WhatsApp) y ofrece "Reintentar". Al terminar, la barra se queda al 100 % ("¡Listo!") ~0,8 s antes de mostrar la primera pregunta. `PortalLayout` precarga el modelo 3D (`preloadMascot`) para el estudiante, y la cabeza 2D cubre el tiempo hasta que el modelo esté listo.
 
+### Telón de carga (`ui/curtain.tsx` y `ui/curtain-context.ts`)
+
+Carga animada para secciones gamificadas (hoy, el modo en vivo). `CurtainProvider` ya envuelve la app: una pantalla
+solo llama `useCurtain(cargando)`. El telón baja y la mascota da un salto; si la carga pasa de ~1,2 s se pone a pensar
+y desde ~3,5 s aparece una barra. Se queda abajo al menos 0,9 s para no parpadear, y si una pantalla deja de cargar
+cuando la siguiente empieza, no sube entre las dos.
+
 ### Skeleton
 
 Marcador de carga gris con un destello que cruza de izquierda a derecha (se
@@ -450,7 +458,7 @@ Al terminar la prueba se muestran los planes con `PlanCards` (con «Acertaste X 
 
 ## Promociones (`features/promotions/`)
 
-Links de prueba con precio exclusivo. El admin los gestiona en **Promociones** (`/admin/promociones`, `PromotionManagement`): lista con el nombre de la promoción, el link y su botón de copiar, un botón de información (modal con todos los datos y las personas que lo intentaron), crear/editar con `ModalForm` (nombre, grupo → curso → tema con `TopicCascadeSelects`, cantidad de preguntas, precio y, bajo la casilla «Más configuraciones», preguntas mínimas (0 a N, por defecto 0 = gana quien termine), intentos y código opcional) y eliminar (borra los intentos). Quien abre `/promocion/:promotionId` (`pages/public/PromotionPage.tsx`) hace la prueba con `FreeQuestionRunner` y, al terminar, ve según su estado: premio con botón de WhatsApp al número de reclamos (`claimWhatsappUrl`, el código va en el mensaje solo si existe), «Inténtalo otra vez», «No te desanimes» o «Este link ya no está disponible». El dispositivo se identifica con un token anónimo en `localStorage` (`promotionDeviceToken`), no con la IP. Las preguntas se corrigen al instante en el navegador, pero el servidor vuelve a calificar al enviar.
+Links de prueba con precio exclusivo. El admin los gestiona en **Promociones** (`/admin/promociones`, `PromotionManagement`): lista con el nombre de la promoción, el link y su botón de copiar, un botón de información (modal con todos los datos y las personas que lo intentaron), crear/editar con `ModalForm` (nombre, institución (la demo por defecto) → grupo → curso → tema con `TopicCascadeSelects`, precio y, bajo la casilla «Más configuraciones», cantidad de preguntas (por defecto 10, o las que tenga el tema), preguntas mínimas (0 a N, por defecto 0 = gana quien termine), intentos y código opcional) y eliminar (borra los intentos). Quien abre `/promocion/:promotionId` (`pages/public/PromotionPage.tsx`) hace la prueba con `FreeQuestionRunner` y, al terminar, ve según su estado: premio con botón de WhatsApp al número de reclamos (`claimWhatsappUrl`, el código va en el mensaje solo si existe), «Inténtalo otra vez», «No te desanimes» o «Este link ya no está disponible». El dispositivo se identifica con un token anónimo en `localStorage` (`promotionDeviceToken`), no con la IP. Las preguntas se corrigen al instante en el navegador, pero el servidor vuelve a calificar al enviar.
 
 ## Cursos (`features/courses/`)
 
@@ -472,6 +480,9 @@ también se reutilizan: las rutas son `/admin/cursos/:courseId` y
 `/admin/temas/:topicId/importar` para el admin, y `/profesor/...` para el
 profesor. Los enlaces internos se arman con `lib/portal-paths.ts`
 (`courseTopicsPath` e `importQuestionsPath`), así no se repiten rutas por rol.
+
+Estudiante y anfitrión comparten la forma de "Mis cursos": `CourseTiles.tsx` (`MyCourses`, `CourseTile` y su
+esqueleto) y `TopicCards.tsx` (`TopicGrid`, `TopicCard`, `BlockedBadge` y el esqueleto de la página de un curso).
 
 ## Xp y niveles (`features/xp/`)
 
@@ -580,25 +591,25 @@ contratos de la API y los avisos están en `docs/Edge_Functions.md` (función `l
   **superar** el máximo).
 - `use-host-room.ts`: estado del servidor + avisos en vivo del anfitrión (lobby y conteo de respuestas), con refresco
   de seguridad cada 20 s.
-- `room-queries.ts`: claves de las consultas y `refreshHostRoom`. **Toda acción que cambia el estado de la sala (empezar,
-  finalizar, siguiente pregunta) debe llamarlo**: refresca la sala actual (decide qué pantalla se ve) y el estado (trae
+- `room-queries.ts`: claves de las consultas, `showOpenedQuestion` (empezar y "siguiente" pintan la pregunta con la
+  respuesta recibida, sin pedir nada más) y `refreshHostRoom`. **Cualquier otra acción que cambia el estado de la sala
+  (finalizar, cancelar) debe llamar a este último**: refresca la sala actual (decide qué pantalla se ve) y el estado (trae
   sus datos). Si solo se refresca la primera, la pantalla nueva arranca con el estado viejo y se queda cargando.
 - `quiz-model.ts`: lógica pura de la pregunta (fin del timer corregido con la hora del servidor, qué conteo mostrar, texto
   del botón de finalizar, porcentajes).
 - `HostQuiz` (contenedor de la sala en marcha), `HostQuestionView` (pregunta abierta: conteo por alternativa, "todos
   respondieron", cuenta regresiva), `HostResultsView` (respuesta correcta, explicación y los 5 primeros) y
-  `QuestionOptions` (las cuatro alternativas con su conteo). Con timer, `HostQuiz` cierra la pregunta solo al terminar
-  el tiempo y reintenta si el servidor aún no la da por vencida.
+  `QuestionOptions` (las cuatro alternativas con su conteo). El anfitrión puede finalizar la pregunta cuando quiera; con
+  timer, `HostQuiz` además la cierra solo al terminar el tiempo.
 - `podium-model.ts` (lógica pura: qué lugares existen, orden de revelado 3.º → 2.º → 1.º y tiempos) y `HostPodium`
   (podio de los tres primeros y, debajo, el resto en orden descendente). Con `animate` revela por pasos y llama
   `onDone` una vez al terminar; sin `animate` lo muestra todo de una vez (resultados guardados y recargas). Las
   animaciones `animate-podium-rise` y `animate-podium-name` están en `styles.css`.
 - `HostRoomShell`: la sala del anfitrión a pantalla completa (cubre el menú del portal): encabezado con conectados, logo,
   interruptor de tema, `FullscreenButton` (pantalla completa del dispositivo) y salir; debajo, a la izquierda
-  `leftAction` (cerrar la sala) y a la derecha `rightAction` (lo que hace avanzar). Lo usan el lobby, la pantalla de carga,
+  `leftAction` (cerrar la sala) y a la derecha `rightAction` (lo que hace avanzar). Lo usan el lobby,
   las preguntas, los resultados y el final.
-- `HostLoadingScreen`: mascota y barra sin mensaje. Al pulsar «Empezar» la barra llega siempre al 50 % y el resto lo
-  llenan las respuestas del servidor (empezar, estado de la sala, sala actual).
+- Las cargas de la sala (entrar, empezar, cerrar y abrir preguntas) usan el telón (`useCurtain`).
 - Cada pregunta se muestra sola `QUESTION_INTRO_SECONDS` (5) s, con `QuestionIntroBar`, antes de las alternativas; al
   estudiante se le muestran «Preparado / En sus marchas / Listo / Vamos». El servidor guarda `question_started_at` 5 s en
   el futuro (migración `live_question_intro`), así que el timer y los puntos no pierden esos segundos.
@@ -614,18 +625,23 @@ contratos de la API y los avisos están en `docs/Edge_Functions.md` (función `l
 - `use-room-leave-guard.ts`: mientras la sala está en marcha (y, al terminar, hasta avisar a los estudiantes) reduce el menú (`usePortalFocus`), pide confirmación al salir
   por el menú (`useLeaveWarning`) y muestra el aviso del navegador al recargar o cerrar la pestaña (ese aviso no admite
   texto propio). La sala sigue viva en el servidor: el anfitrión puede volver desde «Crear la sala».
-- `TopicPicker`, `RoomSetupModal` (usa `ModalForm`; el formulario no desactiva la validación nativa, así que sus
-  campos numéricos no llevan `min` ni `max`: la validación es de `room-setup.ts`) y `HostLobby` (el lobby, que se abre en su propia pestaña `/anfitrion/sala` al pulsar «Crear sala»: pantalla completa con el código copiable, «Esperando participantes» y un tachito para quitar a cada estudiante).
+- `RoomSetupModal` (usa `ModalForm`; el formulario no desactiva la validación nativa, así que sus
+  campos numéricos no llevan `min` ni `max`: la validación es de `room-setup.ts`; incluye "Admitir personas externas",
+  marcada por defecto) y `HostLobby` (el lobby, que se abre en su propia pestaña `/anfitrion/sala` al pulsar «Crear sala»: pantalla completa con el código copiable, «Esperando participantes» y un tachito para quitar a cada estudiante).
 - `LiveSettings` y `settings-rules.ts`: pestaña "En vivo" del admin (por colegio).
 - WhatsApp: siempre `whatsappUrl(mensaje)` de `config/business.ts`, que sale de `BUSINESS.whatsapp`, para cambiar el
   número en un solo lugar.
-- Páginas: `pages/host/HostRoomsPage.tsx` (portal `/anfitrion`).
+- Páginas del portal `/anfitrion`: `pages/host/HostRoomsPage.tsx` (sus cursos) y `HostCoursePage.tsx` (temas; elegir
+  uno abre `RoomSetupModal`).
+- Invitados (`/sala`, `pages/public/GuestRoomPage.tsx`, enlazada en el pie de las páginas públicas): `GuestEntry` pide
+  el código y luego el nombre (`guest-api.ts`), y dentro de la sala usan el mismo `StudentRoom`. `guest.ts`
+  (`isLiveGuest`) los reconoce: no tienen perfil. `RoomCodeForm` y `use-join-problem.tsx` son comunes con el estudiante.
 
 Sección del estudiante (`/estudiante/en-vivo`, `pages/student/LivePage.tsx`; el menú muestra "En vivo" solo si la
 institución activó el modo, con `use-live-settings.ts`):
 
 - `live-code.ts`: da forma al código mientras se escribe (mayúsculas, guion solo tras la tercera, máximo 3 + 4) y valida
-  que esté completo. `JoinRoomForm` es el campo y el botón "Conectar"; los errores de entrada (código inexistente,
+  que esté completo. `JoinRoomForm` une `RoomCodeForm` con la entrada del estudiante; los errores de entrada (código inexistente,
   sala ya empezada, otro grupo, ya está en otra sala) salen en un modal informativo.
 - `ResumeRoomCard`: si el estudiante ya está en una sala al llegar (recargó o volvió desde otra sección) elige entre
   "Volver a la sala" y "Salir definitivamente". Quien entra con el código en esa misma visita pasa directo.
@@ -635,7 +651,10 @@ institución activó el modo, con `use-live-settings.ts`):
   abre el canal de la sala (`student-realtime.ts`).
 - `StudentRoom` (contenedor), `StudentQuestionView` (alternativas y cuenta regresiva; al elegir una ya no se cambia) y
   `StudentRoomViews` (espera, "ya respondiste", resultado, puesto final y sala cerrada). Cada una lleva la mascota con su
-  mensaje; el resultado nunca dice cuántos estudiantes hay, solo su puesto.
+  mensaje; el resultado nunca dice cuántos estudiantes hay, solo su puesto. Muestra la alternativa elegida en verde o
+  rojo con un resplandor desde los bordes (`animate-result-glow`), **sin revelar la correcta ni la explicación**; sin
+  respuesta dice "Se acabó el tiempo" (si llegó a cero) o "No respondiste" (si el anfitrión la cerró antes).
+- `GuestTag`: etiqueta "Invitado" junto a los externos en el lobby, los rankings y el historial.
 - `LiveTip` + `live-tips.ts` + `use-rotating-tip.ts`: consejos que rotan (sin repetir hasta agotarlos) en las esperas.
   Insisten en responder rápido y bien y deben seguir siendo ciertos con las reglas de puntos.
 - Si el anfitrión pierde la conexión, un modal sin cierre ("La sala se cerró inesperadamente") ofrece salir y desaparece

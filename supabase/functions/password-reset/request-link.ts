@@ -1,4 +1,4 @@
-import { writeAudit } from "../_shared/auth.ts";
+import { LEARNER_ROLES, writeAudit } from "../_shared/auth.ts";
 import { RPCS } from "../_shared/database.constants.ts";
 import { AppError, json, readJson } from "../_shared/errors.ts";
 import { sendPasswordResetLink } from "../_shared/password-reset-link.ts";
@@ -26,7 +26,7 @@ export async function requestLink(
   if (error) throw new AppError(500, "password_reset_failed", error.message);
   const profile = data?.[0] as AppProfile | undefined;
 
-  if (profile?.role !== "student") {
+  if (!profile || !LEARNER_ROLES.includes(profile.role)) {
     throw new AppError(
       404,
       "email_not_found",

@@ -444,3 +444,6 @@ verify_jwt = false
 
 [functions.promotions]
 verify_jwt = false
+
+[functions.live-guest]
+verify_jwt = false

@@ -1,3 +1,4 @@
+import type { PlayerResult } from "./realtime-core";
 import { invokeFunction } from "../../lib/api/functions";
 
 /** Configuración del modo en vivo de una institución (GET/PUT `live-room/settings`). */
@@ -30,7 +31,7 @@ export const ANSWER_OPTIONS: readonly AnswerOption[] = ["A", "B", "C", "D"];
 
 export interface RoomSummary {
   id: string; code: string; status: RoomStatus; topic_name: string;
-  question_count: number; timer_seconds: number | null; current_position: number;
+  question_count: number; timer_seconds: number | null; allow_guests: boolean; current_position: number;
   question_started_at: string | null; max_students: number; lag_warning_students: number;
   started_at: string | null; finished_at: string | null; revealed_at: string | null;
 }
@@ -38,8 +39,8 @@ export interface RoomSummary {
 export interface LiveQuestion { position: number; statement: string; options: Record<AnswerOption, string> }
 export interface AnswerCounts { position: number; answered: number; total_players: number; counts: Record<AnswerOption, number> }
 
-export interface LiveTopic { course_id: string; course_name: string; topic_id: string; topic_name: string; question_count: number }
-export interface RankingRow { position: number; display_name: string; points: number }
+export interface LiveTopic { topic_id: string; topic_name: string; question_count: number }
+export interface RankingRow { position: number; display_name: string; is_guest: boolean; points: number }
 /** Una fila del ranking al cerrar una pregunta: con el puesto que tenía antes de ella, para mostrar quién subió. */
 export interface ResultRankingRow extends RankingRow { previous_position: number }
 export interface FinalRankingRow extends RankingRow { correct_count: number }
@@ -53,14 +54,14 @@ export interface ClosedQuestion {
 
 export interface HostRoomState {
   role: "host"; server_now: string; room: RoomSummary;
-  players: Array<{ player_id: string; display_name: string; left: boolean }>;
+  players: Array<{ player_id: string; display_name: string; is_guest: boolean; left: boolean }>;
   question: (LiveQuestion & { correct_option?: AnswerOption; explanation?: string | null }) | null;
   answer_counts: AnswerCounts | null; ranking: ResultRankingRow[] | null; final_ranking: FinalRankingRow[] | null;
 }
 export interface PlayerRoomState {
   role: "player"; server_now: string; room: RoomSummary; left: boolean;
   question: LiveQuestion | null; my_answer: AnswerOption | null;
-  result: { is_correct: boolean; points_earned: number; total_points: number; position: number } | null;
+  result: PlayerResult | null;
   final: { points: number; position: number } | null;
 }
 export type RoomState = HostRoomState | PlayerRoomState;
@@ -70,8 +71,9 @@ export interface SavedRanking { id: string; room_code: string; topic_name: strin
 const get = <T>(path: string) => invokeFunction<T, Record<string, never>>(`live-room/${path}`, {}, { method: "GET" });
 const post = <T>(path: string, body: object = {}) => invokeFunction<T, object>(`live-room/${path}`, body);
 
-export const listLiveTopics = () => get<{ topics: LiveTopic[] }>("topics").then((response) => response.topics);
-export const createRoom = (body: { topic_id: string; question_count?: number; timer_seconds?: number }) => post<{ room: RoomSummary }>("rooms", body).then((response) => response.room);
+/** Preguntas activas de cada tema de un curso del anfitrión, por id de tema. */
+export const getQuestionCounts = (courseId: string) => get<{ counts: Record<string, number> }>(`question-counts?course_id=${encodeURIComponent(courseId)}`).then((response) => response.counts);
+export const createRoom = (body: { topic_id: string; question_count?: number; timer_seconds?: number; allow_guests?: boolean }) => post<{ room: RoomSummary }>("rooms", body).then((response) => response.room);
 export const getCurrentRoom = () => get<{ room: RoomSummary | null }>("rooms/current").then((response) => response.room);
 export const getRoomState = (roomId: string) => get<RoomState>(`rooms/state?room_id=${encodeURIComponent(roomId)}`);
 export const joinRoom = (code: string) => post<{ room: RoomSummary; rejoined: boolean }>("rooms/join", { code });

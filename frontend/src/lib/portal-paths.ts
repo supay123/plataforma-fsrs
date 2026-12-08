@@ -1,5 +1,8 @@
 import type { AppRole } from "../types/contracts";
 
+/** Inicio del portal de cada rol. */
+export const PORTAL_HOME: Record<AppRole, string> = { admin: "/admin", teacher: "/profesor", student: "/estudiante", host: "/anfitrion" };
+
 const coursesBase: Record<"admin" | "teacher", string> = {
   admin: "/admin/cursos",
   teacher: "/profesor/cursos",

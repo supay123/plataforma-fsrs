@@ -10,6 +10,8 @@ export interface ModalFormProps {
   /** Texto del botón principal mientras la acción está en curso. */
   pendingLabel?: string;
   pending?: boolean;
+  /** No deja enviar todavía (por ejemplo, mientras se cargan datos), pero sí cerrar el modal. */
+  confirmDisabled?: boolean;
   /** Obligatorio salvo con `dismissible={false}`. */
   onCancel?: () => void;
   onSubmit: () => void;
@@ -31,6 +33,7 @@ export function ModalForm({
   confirmLabel,
   pendingLabel = "Guardando…",
   pending = false,
+  confirmDisabled = false,
   onCancel,
   onSubmit,
   dismissible = true,
@@ -67,12 +70,12 @@ export function ModalForm({
         <X aria-hidden="true" className="h-5 w-5" />
       </button>}
       <h2 id="modal-form-title" className={clsx(dismissible && "pr-10", "text-lg font-bold text-slate-950 dark:text-slate-50 portal:text-xl portal:type-heading portal:text-fg")}>{title}</h2>
-      <form className="mt-4 grid gap-4" onSubmit={(event) => { event.preventDefault(); if (!pending) onSubmit(); }}>
+      <form className="mt-4 grid gap-4" onSubmit={(event) => { event.preventDefault(); if (!pending && !confirmDisabled) onSubmit(); }}>
         {children}
         {error && <Alert tone="error">{error}</Alert>}
         <div className="mt-2 flex justify-end gap-3">
           {dismissible && <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>Cancelar</Button>}
-          <Button type="submit" disabled={pending}>{pending ? pendingLabel : confirmLabel}</Button>
+          <Button type="submit" disabled={pending || confirmDisabled}>{pending ? pendingLabel : confirmLabel}</Button>
         </div>
       </form>
     </section>

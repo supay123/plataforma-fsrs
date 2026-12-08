@@ -1,17 +1,16 @@
 import { TABLES } from "./database.constants.ts";
 import { AppError } from "./errors.ts";
 import type { CatalogSource } from "./free-mode.ts";
-import { demoCollegeId } from "./demo-college.ts";
 import type { EdgeContext } from "./types.ts";
 
 /**
- * Profesores, cursos, temas y cantidad de preguntas activas de la institución
- * demo: la materia prima de los selectores del modo gratuito y de las promociones.
+ * Profesores, cursos, temas y cantidad de preguntas activas de una institución:
+ * la materia prima de los selectores del modo gratuito y de las promociones.
  */
-export async function loadDemoCatalogSource(
+export async function loadCatalogSource(
   context: EdgeContext,
+  collegeId: string,
 ): Promise<CatalogSource> {
-  const collegeId = await demoCollegeId(context);
   const { supabaseAdmin } = context;
   const lookupFailed = (message: string) =>
     new AppError(500, "free_mode_lookup_failed", message);

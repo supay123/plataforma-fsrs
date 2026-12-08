@@ -33,7 +33,7 @@ describe("ResetPasswordPage", () => {
   afterEach(cleanup);
   beforeEach(() => {
     mocks.checkPasswordResetCode.mockReset().mockResolvedValue({ status: "valid", expires_at: new Date(Date.now() + 3_600_000).toISOString() });
-    mocks.resetPassword.mockReset().mockResolvedValue({ status: "password_updated" });
+    mocks.resetPassword.mockReset().mockResolvedValue({ status: "password_updated", role: "student" });
     mocks.logout.mockReset().mockResolvedValue(undefined);
   });
 

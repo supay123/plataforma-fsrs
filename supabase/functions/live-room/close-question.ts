@@ -16,16 +16,17 @@ import {
   loadHostRoom,
   loadPlayers,
   loadQuestion,
+  loadRoom,
 } from "./room-access.ts";
 
 const TOP_RANKING_SIZE = 5;
 
 /**
  * POST /live-room/rooms/close-question
- * Cierra la pregunta actual: calcula los puntos con el reloj del servidor, los
- * suma y avisa a la sala. Con timer solo se puede cerrar cuando se acabó
- * (`timer_running`). En la última pregunta termina la sala y guarda el ranking
- * final. Si falla a medias se puede repetir.
+ * Cierra la pregunta actual (también antes de que termine su timer): calcula los
+ * puntos con el reloj del servidor, los suma y avisa a la sala. En la última
+ * pregunta termina la sala y guarda el ranking final. Si falla a medias se puede
+ * repetir.
  */
 export async function closeQuestion(
   request: Request,
@@ -77,27 +78,34 @@ export async function closeQuestion(
     ranking_id: string | null;
   };
 
-  const ranked = rankLivePlayers(await loadPlayers(context, roomId));
-  const question = await loadQuestion(context, roomId, position);
+  const [lockedRoom, players, question, answerCounts] = await Promise.all([
+    loadRoom(context, roomId),
+    loadPlayers(context, roomId),
+    loadQuestion(context, roomId, position),
+    loadAnswerCounts(context, roomId, position),
+  ]);
+  const ranked = rankLivePlayers(players);
   const hostView = {
     finished,
     position,
     correct_option: question.correct_option,
     explanation: question.explanation,
-    answer_counts: await loadAnswerCounts(context, roomId, position),
+    answer_counts: answerCounts,
     ranking_top: finished ? null : ranked.slice(0, TOP_RANKING_SIZE).map(
-      ({ display_name, points, position: place }) => ({
+      ({ display_name, is_guest, points, position: place }) => ({
         position: place,
         display_name,
+        is_guest,
         points,
       }),
     ),
     final_ranking: finished
       ? ranked.map((
-        { display_name, points, correct_count, position: place },
+        { display_name, is_guest, points, correct_count, position: place },
       ) => ({
         position: place,
         display_name,
+        is_guest,
         points,
         correct_count,
       }))
@@ -122,6 +130,7 @@ export async function closeQuestion(
           points_earned: pointsByPlayer.get(player.player_id) ?? 0,
           total_points: player.points,
           position: player.position,
+          time_expired: lockedRoom.question_time_expired,
         },
       ])),
     });

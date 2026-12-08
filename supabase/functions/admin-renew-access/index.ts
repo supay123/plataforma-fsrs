@@ -1,6 +1,6 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withAppSupabase } from "../_shared/server.ts";
-import { requireProfile, writeAudit } from "../_shared/auth.ts";
+import { LEARNER_ROLES, requireProfile, writeAudit } from "../_shared/auth.ts";
 import { TABLES } from "../_shared/database.constants.ts";
 import { AppError, handle, json, readJson } from "../_shared/errors.ts";
 import { assertDateOrder, boolean, date, uuid } from "../_shared/validation.ts";
@@ -29,7 +29,7 @@ export default {
             ...(reactivate ? { is_active: true } : {}),
           })
           .eq("id", userId)
-          .eq("role", "student")
+          .in("role", LEARNER_ROLES)
           .select(
             "id,user_code,full_name,is_active,access_valid_from,access_valid_until",
           )

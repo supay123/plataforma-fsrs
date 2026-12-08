@@ -101,7 +101,7 @@ describe("subscribeAsHost", () => {
     const { client, channels } = fakeClient();
     const events: unknown[] = [];
     subscribeAsHost(client, { roomId: "r1", userId: "h1", onRoomEvent: noop, onHostEvent: (event) => events.push(event), onStatusChange: noop });
-    channels.get("live-room-host:r1")!.listeners.get("broadcast:player_joined")!({ payload: { player_id: "p1", display_name: "Ana P. L." } } as never);
-    expect(events).toEqual([{ type: "player_joined", payload: { player_id: "p1", display_name: "Ana P. L." } }]);
+    channels.get("live-room-host:r1")!.listeners.get("broadcast:player_joined")!({ payload: { player_id: "p1", is_guest: false, display_name: "Ana P. L." } } as never);
+    expect(events).toEqual([{ type: "player_joined", payload: { player_id: "p1", is_guest: false, display_name: "Ana P. L." } }]);
   });
 });

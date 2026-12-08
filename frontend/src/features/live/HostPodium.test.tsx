@@ -4,7 +4,7 @@ import type { FinalRankingRow } from "./api";
 import { HostPodium } from "./HostPodium";
 import { revealSchedule } from "./podium-model";
 
-const ranking = (count: number): FinalRankingRow[] => Array.from({ length: count }, (_, index) => ({ position: index + 1, display_name: `Alumno ${index + 1}`, points: 1000 - index * 10, correct_count: 1 }));
+const ranking = (count: number): FinalRankingRow[] => Array.from({ length: count }, (_, index) => ({ position: index + 1, is_guest: false, display_name: `Alumno ${index + 1}`, points: 1000 - index * 10, correct_count: 1 }));
 const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const shown = (name: string) => screen.queryByText(name) !== null;
 

@@ -10,9 +10,9 @@ const mocks = vi.hoisted(() => ({ revealFinal: vi.fn() }));
 vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), revealFinal: mocks.revealFinal }));
 
 const ranking: FinalRankingRow[] = [
-  { position: 1, display_name: "Ana P. B.", points: 2000, correct_count: 2 },
-  { position: 2, display_name: "Carla P. B.", points: 1000, correct_count: 1 },
-  { position: 3, display_name: "Beto P. B.", points: 0, correct_count: 0 },
+  { position: 1, is_guest: false, display_name: "Ana P. B.", points: 2000, correct_count: 2 },
+  { position: 2, is_guest: false, display_name: "Carla P. B.", points: 1000, correct_count: 1 },
+  { position: 3, is_guest: false, display_name: "Beto P. B.", points: 0, correct_count: 0 },
 ];
 const doneAt = revealSchedule(3).doneAt;
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });

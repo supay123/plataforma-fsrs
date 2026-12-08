@@ -73,6 +73,7 @@ function_names=(
   student-invitation
   complaints
   live-room
+  live-guest
 )
 
 for function_name in "${function_names[@]}"; do

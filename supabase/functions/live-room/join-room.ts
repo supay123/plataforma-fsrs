@@ -56,6 +56,7 @@ export async function joinRoom(
     await broadcastLive(context, liveHostTopic(roomId), "player_joined", {
       player_id: student.id,
       display_name: displayName,
+      is_guest: false,
     });
   }
   return json({

@@ -14,6 +14,7 @@ import { useAuth } from "../../features/auth/AuthProvider";
 import { passwordFields, passwordMismatchIssue, passwordsMatch } from "../../features/registration/fields";
 import { PasswordChecklist } from "../../features/registration/PasswordChecklist";
 import { normalizeError, type AppError } from "../../lib/api/errors";
+import { PORTAL_HOME } from "../../lib/portal-paths";
 
 const schema = z.object(passwordFields).refine(passwordsMatch, passwordMismatchIssue);
 type Values = z.infer<typeof schema>;
@@ -49,10 +50,10 @@ function NewPasswordForm({ code, onInvalidCode }: { code: string; onInvalidCode:
 
   const submit = handleSubmit(async (values) => {
     try {
-      await resetPassword(code, values.password);
+      const { role } = await resetPassword(code, values.password);
       // El backend cerró todas sus sesiones; se limpia también la de este navegador.
       if (session) await logout();
-      navigate("/estudiante/login?password=actualizada", { replace: true });
+      navigate(`${PORTAL_HOME[role]}/login?password=actualizada`, { replace: true });
     } catch (reason) {
       const error = await normalizeError(reason);
       if (error.code === "invalid_reset_code") onInvalidCode();
